@@ -31,8 +31,11 @@ final class Dialogs {
 
         chooser.getExtensionFilters().addAll(
                 new FileChooser.ExtensionFilter("Исходники и текст",
-                        "*.java", "*.py", "*.js", "*.ts", "*.c", "*.cpp", "*.h", "*.hpp",
-                        "*.cs", "*.go", "*.rs", "*.kt", "*.php", "*.rb", "*.sh", "*.sql",
+                        "*.java", "*.py", "*.pyw", "*.js", "*.mjs", "*.ts", "*.tsx",
+                        "*.c", "*.h", "*.cpp", "*.hpp", "*.cc", "*.cxx", "*.cs",
+                        "*.rs", "*.d", "*.go", "*.groovy", "*.scala", "*.sc", "*.kt", "*.kts",
+                        "*.lua", "*.bas", "*.vb", "*.vbs", "*.gd", "*.asm", "*.s",
+                        "*.pas", "*.pp", "*.dpr", "*.php", "*.rb", "*.sh", "*.sql",
                         "*.html", "*.css", "*.xml", "*.json", "*.md", "*.txt"),
                 new FileChooser.ExtensionFilter("Все файлы", "*.*")
         );
@@ -75,7 +78,7 @@ final class Dialogs {
         return dialog.showAndWait();
     }
 
-    private static void styleDialog(DialogPane pane) {
+    static void styleDialog(DialogPane pane) {
         Scene scene = pane.getScene();
         if (scene == null) return;
         String css = Styles.cssUrl(Styles.DIALOG_CSS);

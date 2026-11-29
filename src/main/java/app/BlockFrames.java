@@ -36,7 +36,7 @@ final class BlockFrames {
 
     private static final Pattern OOP_HEADER = Pattern.compile(
             "\\b(class|struct|enum|interface|trait|object|record|union" +
-            "|protocol|impl|module|namespace|extension)\\b");
+            "|protocol|impl|module|namespace|extension|mixin|template)\\b");
 
     private static final Pattern CALL =
             Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(");
@@ -55,12 +55,17 @@ final class BlockFrames {
     private BlockFrames() {
     }
 
-    /** Возвращает все блоки в тексте (в порядке появления). */
+    /** Возвращает все блоки в тексте (универсальные правила). */
     static List<Block> detect(String text) {
+        return detect(text, Language.PLAIN);
+    }
+
+    /** Возвращает все блоки в тексте с учётом правил языка. */
+    static List<Block> detect(String text, Language language) {
         List<Block> blocks = new ArrayList<>();
         if (text.isEmpty()) return blocks;
 
-        String masked = maskLiterals(text);
+        String masked = maskLiterals(text, language);
         int[] lineStarts = lineStarts(masked);
 
         int statementStart = 0;
@@ -93,9 +98,9 @@ final class BlockFrames {
     }
 
     /** Заменяет содержимое строк и комментариев пробелами (переводы строк остаются). */
-    private static String maskLiterals(String text) {
+    private static String maskLiterals(String text, Language language) {
         char[] chars = text.toCharArray();
-        for (int[] range : SyntaxHighlighter.findLiterals(text)) {
+        for (int[] range : SyntaxHighlighter.findLiterals(text, language)) {
             for (int i = range[0]; i < range[1] && i < chars.length; i++) {
                 if (chars[i] != '\n') chars[i] = ' ';
             }

@@ -30,6 +30,8 @@ final class Minimap extends Region {
     private static final Color SEPARATOR = Color.web("#3a3a3a");
     private static final Color OVERLAY_FILL = Color.web("#c8c8c8", 0.13);
     private static final Color OVERLAY_BORDER = Color.web("#c8c8c8", 0.28);
+    private static final Pattern CAPITALIZED_TYPE =
+            Pattern.compile("\\b[A-Z][A-Za-z0-9_]*\\b");
 
     // категории символов для раскраски
     private static final byte DEFAULT = 0;
@@ -44,6 +46,7 @@ final class Minimap extends Region {
     private final Canvas codeCanvas = new Canvas();
     private final Canvas overlayCanvas = new Canvas();
     private final PauseTransition redrawDelay = new PauseTransition(Duration.millis(120));
+    private Language language = Language.PLAIN;
 
     private double lineHeight = MAX_LINE_HEIGHT;
     private double contentHeight;
@@ -80,6 +83,17 @@ final class Minimap extends Region {
 
     private void scheduleRedraw() {
         redrawDelay.playFromStart();
+    }
+
+    /** Смена языка открытого файла. */
+    void setLanguage(Language language) {
+        this.language = language == null ? Language.PLAIN : language;
+        scheduleRedraw();
+    }
+
+    /** Перерисовать мини-карту (например, после смены шрифта). */
+    void refresh() {
+        scheduleRedraw();
     }
 
     @Override
@@ -130,7 +144,7 @@ final class Minimap extends Region {
         gc.setFill(SEPARATOR);
         gc.fillRect(0, 0, 1, h);
 
-        List<int[]> literals = SyntaxHighlighter.findLiterals(text);
+        List<int[]> literals = SyntaxHighlighter.findLiterals(text, language);
         int literalIndex = 0;
         int offset = 0;
 
@@ -158,16 +172,19 @@ final class Minimap extends Region {
     }
 
     /** Определяет цвет каждого символа строки (не дальше visibleLength). */
-    private static byte[] classify(String line, int visibleLength, int offset,
-                                   List<int[]> literals, int literalIndex) {
+    private byte[] classify(String line, int visibleLength, int offset,
+                            List<int[]> literals, int literalIndex) {
         byte[] colors = new byte[visibleLength];
         String visible = line.substring(0, visibleLength);
 
         // порядок как в основной подсветке: функции, типы, ключевые слова, числа
-        mark(colors, visible, SyntaxHighlighter.FUNCTIONS, FUNCTION, 1);
-        mark(colors, visible, SyntaxHighlighter.TYPES, TYPE, 0);
-        mark(colors, visible, SyntaxHighlighter.KEYWORDS, KEYWORD, 0);
-        mark(colors, visible, SyntaxHighlighter.NUMBERS, NUMBER, 0);
+        mark(colors, visible, language.functionsPattern(), FUNCTION, 1);
+        mark(colors, visible, language.typesPattern(), TYPE, 0);
+        if (language.capitalizedTypes) {
+            mark(colors, visible, CAPITALIZED_TYPE, TYPE, 0);
+        }
+        mark(colors, visible, language.keywordsPattern(), KEYWORD, 0);
+        mark(colors, visible, language.numbersPattern(), NUMBER, 0);
 
         // строки и комментарии — поверх остального
         for (int i = literalIndex; i < literals.size(); i++) {

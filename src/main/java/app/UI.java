@@ -63,9 +63,11 @@ public class UI implements ProjectPanel.Host {
     private Tab activeTab;
     private HBox tabBar;
 
-    // --- левая панель проекта и панель поиска ---
+    // --- левая панель проекта, панель поиска и терминал ---
     private ProjectPanel projectPanel;
     private FindBar findBar;
+    private TerminalPanel terminalPanel;
+    private VBox bottomPanel;
 
     // --- левая панель: ширина и сворачивание мышью за правый край ---
     private HBox sidebar;
@@ -93,19 +95,30 @@ public class UI implements ProjectPanel.Host {
         root = new BorderPane();
         root.setStyle(Styles.backgroundStyle(Styles.BACKGROUND));
         root.getStylesheets().add(Styles.cssUrl(Styles.MENU_CSS));
+        // Большой minHeight редактора иначе заставляет BorderPane
+        // раздувать окно и уводить нижнюю панель за пределы сцены.
+        root.setMinSize(0, 0);
 
         // сначала редактор, затем панели (они ссылаются на codeField)
         EditorView editor = EditorView.create(this::onEditorTextChanged);
         editorView = editor;
         codeField = editor.area;
+        editor.view.setMinHeight(0);
         root.setCenter(editor.view);
+        applySettings(Settings.get());
 
         projectPanel = new ProjectPanel(this, () -> topPanel);
         createSidebar();
         root.setLeft(sidebar);
 
         findBar = new FindBar(codeField, this::closeMenus);
-        root.setBottom(findBar.getNode());
+        terminalPanel = new TerminalPanel(this::terminalDirectory,
+                () -> setTerminalVisible(false));
+        terminalPanel.setVisible(false);
+        terminalPanel.setManaged(false);
+
+        bottomPanel = new VBox(findBar.getNode(), terminalPanel);
+        root.setBottom(bottomPanel);
 
         // setTop последним: выпадающие меню должны рисоваться поверх
         // боковой панели и кодового поля, а не под ними
@@ -124,8 +137,76 @@ public class UI implements ProjectPanel.Host {
     }
 
     private void onEditorTextChanged() {
-        SyntaxHighlighter.apply(codeField);
+        SyntaxHighlighter.apply(codeField, Language.fromPath(currentFile));
         updateTitle();
+    }
+
+    /** Пересчитывает язык после смены пути/расширения файла. */
+    private void refreshLanguage() {
+        Language language = Language.fromPath(currentFile);
+        editorView.setLanguage(language);
+        SyntaxHighlighter.apply(codeField, language);
+    }
+
+    // ================= НАСТРОЙКИ =================
+
+    /** Применяет настройки к редактору и мини-карте. */
+    private void applySettings(Settings settings) {
+        if (settings == null) settings = Settings.get();
+
+        if (codeField != null) {
+            int size = Math.max(Settings.MIN_FONT_SIZE,
+                    Math.min(Settings.MAX_FONT_SIZE, settings.fontSize));
+            codeField.setStyle("-fx-background-color: " + Styles.BACKGROUND
+                    + "; -fx-font-size: " + size + "px;");
+            codeField.setWrapText(settings.wordWrap);
+            codeField.requestLayout();
+        }
+        if (editorView != null) {
+            editorView.setShowLineNumbers(settings.showLineNumbers);
+            editorView.minimap.setVisible(settings.showMinimap);
+            editorView.minimap.setManaged(settings.showMinimap);
+            editorView.refreshDecorations();
+        }
+    }
+
+    @Override
+    public void openSettings() {
+        closeMenus();
+        SettingsDialog.show(window(), Settings.get()).ifPresent(updated -> {
+            Settings.get().copyFrom(updated);
+            Settings.get().save();
+            applySettings(Settings.get());
+        });
+    }
+
+    // ================= ВСТРОЕННЫЙ ТЕРМИНАЛ =================
+
+    @Override
+    public void toggleTerminal() {
+        closeMenus();
+        setTerminalVisible(!terminalPanel.isVisible());
+    }
+
+    private void setTerminalVisible(boolean visible) {
+        if (terminalPanel == null) return;
+        terminalPanel.setVisible(visible);
+        terminalPanel.setManaged(visible);
+        if (visible) {
+            terminalPanel.open();
+        } else {
+            codeField.requestFocus();
+        }
+    }
+
+    /** Рабочая папка терминала: проект, папка файла или домашняя. */
+    private Path terminalDirectory() {
+        Path dir = projectPanel == null ? null : projectPanel.getProjectDir();
+        if (dir != null && Files.isDirectory(dir)) return dir;
+        if (currentFile != null && currentFile.getParent() != null) {
+            return currentFile.getParent();
+        }
+        return Path.of(System.getProperty("user.home", "."));
     }
 
     // ================= ВЕРХНЯЯ ПАНЕЛЬ И МЕНЮ =================
@@ -208,7 +289,10 @@ public class UI implements ProjectPanel.Host {
                 MenuItems.separator(),
                 createMenuItem("Select All", "Ctrl+A", () -> codeField.selectAll()),
                 MenuItems.separator(),
-                createMenuItem("Find…", "Ctrl+F", this::showFind)
+                createMenuItem("Find…", "Ctrl+F", this::showFind),
+                createMenuItem("Terminal", "Ctrl+`", this::toggleTerminal),
+                MenuItems.separator(),
+                createMenuItem("Settings…", "Ctrl+,", this::openSettings)
         );
         return menu;
     }
@@ -484,6 +568,8 @@ public class UI implements ProjectPanel.Host {
         currentFile = tab.path;
         savedText = tab.savedText;
 
+        editorView.setLanguage(Language.fromPath(currentFile));
+
         codeField.replaceText(tab.text);
         codeField.moveTo(Math.min(tab.caret, tab.text.length()));
         codeField.requestFollowCaret();
@@ -630,6 +716,7 @@ public class UI implements ProjectPanel.Host {
                 activeTab.title = currentFile.getFileName().toString();
             }
         }
+        refreshLanguage();
         boolean saved = writeFile(currentFile);
         rebuildTabBar();
         return saved;
@@ -769,6 +856,12 @@ public class UI implements ProjectPanel.Host {
                     new KeyCodeCombination(KeyCode.Q, KeyCombination.SHORTCUT_DOWN), this::fileExit);
             newScene.getAccelerators().put(
                     new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN), this::toggleSidebar);
+            newScene.getAccelerators().put(
+                    new KeyCodeCombination(KeyCode.COMMA, KeyCombination.SHORTCUT_DOWN),
+                    this::openSettings);
+            newScene.getAccelerators().put(
+                    new KeyCodeCombination(KeyCode.BACK_QUOTE, KeyCombination.SHORTCUT_DOWN),
+                    this::toggleTerminal);
 
             // заголовок окна появляется только после привязки сцены к Stage
             newScene.windowProperty().addListener((obs2, oldWindow, newWindow) -> updateTitle());
@@ -790,6 +883,13 @@ public class UI implements ProjectPanel.Host {
     }
 
     @Override
+    public void projectDirChanged(Path dir) {
+        if (terminalPanel != null && dir != null) {
+            terminalPanel.setWorkingDirectory(dir);
+        }
+    }
+
+    @Override
     public void fileRenamed(Path oldPath, Path newPath) {
         // обновляем вкладку, если этот файл открыт
         for (Tab tab : tabs) {
@@ -798,7 +898,10 @@ public class UI implements ProjectPanel.Host {
                 if (newPath.getFileName() != null) tab.title = newPath.getFileName().toString();
             }
         }
-        if (oldPath.equals(currentFile)) currentFile = newPath;
+        if (oldPath.equals(currentFile)) {
+            currentFile = newPath;
+            refreshLanguage();
+        }
 
         rebuildTabBar();
         updateTitle();

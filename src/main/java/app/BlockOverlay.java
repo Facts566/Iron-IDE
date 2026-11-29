@@ -30,6 +30,7 @@ final class BlockOverlay extends Canvas {
     private final VirtualizedScrollPane<InlineCssTextArea> scroll;
 
     private List<BlockFrames.Block> blocks = List.of();
+    private Language language = Language.PLAIN;
     private boolean redrawScheduled;
 
     BlockOverlay(InlineCssTextArea area, VirtualizedScrollPane<InlineCssTextArea> scroll) {
@@ -57,8 +58,14 @@ final class BlockOverlay extends Canvas {
 
     /** Перестраивает список блоков и перерисовывает рамки. */
     void refresh() {
-        blocks = BlockFrames.detect(area.getText());
+        blocks = BlockFrames.detect(area.getText(), language);
         scheduleRedraw();
+    }
+
+    /** Смена языка: пересчитывает рамки с учётом новых правил комментариев. */
+    void setLanguage(Language language) {
+        this.language = language == null ? Language.PLAIN : language;
+        refresh();
     }
 
     private void scheduleRedraw() {

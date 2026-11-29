@@ -67,6 +67,15 @@ final class ProjectPanel {
         void closeMenus();
 
         void focusEditor();
+
+        /** Открыта или закрыта папка проекта. */
+        void projectDirChanged(Path dir);
+
+        /** Открыть диалог настроек. */
+        void openSettings();
+
+        /** Показать/скрыть встроенный терминал. */
+        void toggleTerminal();
     }
 
     private static final int SIDEBAR_WIDTH = 200;
@@ -146,11 +155,15 @@ final class ProjectPanel {
         projectScroll.setVisible(false);
         projectScroll.setManaged(false);
 
-        HBox toolsPanel = new HBox(
-                -3,
-                createButton("Settings", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT),
-                createButton("Terminal", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT)
-        );
+        Button settingsButton = createButton("Settings", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT);
+        settingsButton.setTooltip(new javafx.scene.control.Tooltip("Настройки (Ctrl+,)"));
+        settingsButton.setOnAction(event -> host.openSettings());
+
+        Button terminalButton = createButton("Terminal", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT);
+        terminalButton.setTooltip(new javafx.scene.control.Tooltip("Терминал (Ctrl+`)"));
+        terminalButton.setOnAction(event -> host.toggleTerminal());
+
+        HBox toolsPanel = new HBox(-3, settingsButton, terminalButton);
         toolsPanel.setStyle(Styles.backgroundStyle(Styles.PANEL));
         toolsPanel.setPrefWidth(SIDEBAR_WIDTH);
         toolsPanel.setAlignment(Pos.BOTTOM_CENTER);
@@ -204,6 +217,7 @@ final class ProjectPanel {
             projectHeaderLabel.setText("PROJECT");
             showProjectTree(false);
             startWatching(null);
+            host.projectDirChanged(null);
             return;
         }
 
@@ -216,6 +230,7 @@ final class ProjectPanel {
         projectTree.setRoot(root);
         projectTree.getSelectionModel().clearSelection();
         startWatching(projectDir); // изменения на диске подхватываются в реальном времени
+        host.projectDirChanged(projectDir);
     }
 
     private void showProjectTree(boolean show) {

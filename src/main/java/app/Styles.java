@@ -225,7 +225,65 @@ final class Styles {
             ".virtualized-scroll-pane > .scroll-bar > .decrement-button > .decrement-arrow {" +
             "    -fx-shape: \"M 0 0 L 0 0 Z\";" +
             "    -fx-background-color: transparent;" +
-            "}";
+            "}" +
+            // --- встроенный терминал ---
+            ".terminal-panel {" +
+            "    -fx-background-color: #1b1b1b;" +
+            "    -fx-border-color: #3a3a3a transparent transparent transparent;" +
+            "    -fx-border-width: 1 0 0 0;" +
+            "}" +
+            ".terminal-header {" +
+            "    -fx-background-color: #1b1b1b;" +
+            "    -fx-padding: 4 8 4 12;" +
+            "}" +
+            ".terminal-title {" +
+            "    -fx-text-fill: #9a9a9a;" +
+            "    -fx-font-size: 11px;" +
+            "    -fx-font-weight: bold;" +
+            "}" +
+            ".terminal-btn {" +
+            "    -fx-background-color: transparent;" +
+            "    -fx-background-radius: 0;" +
+            "    -fx-text-fill: #cccccc;" +
+            "    -fx-font-size: 11px;" +
+            "    -fx-padding: 2 8 2 8;" +
+            "    -fx-cursor: hand;" +
+            "}" +
+            ".terminal-btn:hover { -fx-background-color: #3b3b3b; -fx-text-fill: #ffffff; }" +
+            ".terminal-close { -fx-font-size: 14px; -fx-padding: 0 8 0 8; }" +
+            ".terminal-output {" +
+            "    -fx-background-color: #141414;" +
+            "    -fx-control-inner-background: #141414;" +
+            "    -fx-text-fill: #d4d4d4;" +
+            "    -fx-font-family: 'monospace';" +
+            "    -fx-font-size: 12px;" +
+            "    -fx-border-color: transparent;" +
+            "    -fx-background-insets: 0;" +
+            "    -fx-padding: 0;" +
+            "}" +
+            ".terminal-output .content { -fx-background-color: #141414; }" +
+            ".terminal-output .scroll-pane { -fx-background-color: #141414; }" +
+            ".terminal-input-row {" +
+            "    -fx-background-color: #1b1b1b;" +
+            "    -fx-padding: 6 8 8 12;" +
+            "}" +
+            ".terminal-prompt {" +
+            "    -fx-text-fill: #6a9955;" +
+            "    -fx-font-family: 'monospace';" +
+            "    -fx-font-size: 12px;" +
+            "}" +
+            ".terminal-input {" +
+            "    -fx-background-color: #141414;" +
+            "    -fx-background-radius: 0;" +
+            "    -fx-border-color: #3a3a3a;" +
+            "    -fx-border-radius: 0;" +
+            "    -fx-text-fill: #ffffff;" +
+            "    -fx-prompt-text-fill: #777777;" +
+            "    -fx-font-family: 'monospace';" +
+            "    -fx-font-size: 12px;" +
+            "    -fx-padding: 4 8 4 8;" +
+            "}" +
+            ".terminal-input:focused { -fx-border-color: #569cd6; }";
 
     /** CSS, применяемый к сцене системных диалогов. */
     static final String DIALOG_CSS =
@@ -246,7 +304,27 @@ final class Styles {
             "    -fx-text-fill: #ffffff;" +
             "    -fx-prompt-text-fill: #999999;" +
             "}" +
-            ".dialog-pane .text-field:focused { -fx-border-color: #569cd6; }";
+            ".dialog-pane .text-field:focused { -fx-border-color: #569cd6; }" +
+            ".dialog-pane .check-box { -fx-text-fill: #ffffff; }" +
+            ".dialog-pane .check-box .box {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-border-color: #555555;" +
+            "    -fx-border-radius: 2px;" +
+            "}" +
+            ".dialog-pane .check-box:selected .mark { -fx-background-color: #569cd6; }" +
+            ".dialog-pane .spinner { -fx-background-color: #3b3b3b; }" +
+            ".dialog-pane .spinner .text-field {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-text-fill: #ffffff;" +
+            "}" +
+            ".dialog-pane .spinner .increment-arrow-button," +
+            ".dialog-pane .spinner .decrement-arrow-button { -fx-background-color: #4a4a4a; }" +
+            ".dialog-pane .spinner .increment-arrow," +
+            ".dialog-pane .spinner .decrement-arrow { -fx-background-color: #cccccc; }" +
+            ".settings-hint {" +
+            "    -fx-text-fill: #888888;" +
+            "    -fx-font-size: 11px;" +
+            "}";
 
     /** Превращает CSS в data-URL, который можно добавить в stylesheets сцены. */
     static String cssUrl(String css) {

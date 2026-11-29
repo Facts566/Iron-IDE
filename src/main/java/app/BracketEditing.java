@@ -99,7 +99,9 @@ final class BracketEditing {
 
                         event.consume(); // Полностью блокируем стандартный Enter
 
-                        String indent = "    "; // 4 пробела
+                        int width = Math.max(Settings.MIN_TAB_SIZE,
+                                Math.min(Settings.MAX_TAB_SIZE, Settings.get().tabSize));
+                        String indent = " ".repeat(width);
                         // Отступ только между скобками, перед закрывающей — ничего
                         String insertion = "\n" + indent + "\n";
 
