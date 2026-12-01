@@ -37,6 +37,34 @@ final class Styles {
             "}" +
             ".top-menu-btn:hover { -fx-background-color: #4a4a4a; }" +
             ".top-menu-btn.open { -fx-background-color: #4a4a4a; }" +
+            ".language-label {" +
+            "    -fx-text-fill: #9a9a9a;" +
+            "    -fx-font-size: 11px;" +
+            "    -fx-padding: 0 6 0 12;" +
+            "}" +
+            ".language-combo {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-background-radius: 0;" +
+            "    -fx-border-color: #555555;" +
+            "    -fx-border-radius: 0;" +
+            "    -fx-text-fill: #ffffff;" +
+            "    -fx-padding: 1 4 1 4;" +
+            "}" +
+            ".language-combo .list-cell {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-text-fill: #ffffff;" +
+            "    -fx-padding: 3 7 3 7;" +
+            "}" +
+            ".language-combo .list-cell:filled:hover { -fx-background-color: #4a4a4a; }" +
+            ".language-combo .list-cell:filled:selected {" +
+            "    -fx-background-color: #4a90d9;" +
+            "    -fx-text-fill: #ffffff;" +
+            "}" +
+            ".language-combo .combo-box-popup .list-view {" +
+            "    -fx-background-color: #2d2d2d;" +
+            "    -fx-border-color: #555555;" +
+            "}" +
+            ".language-combo .arrow { -fx-background-color: #cccccc; }" +
             // --- ручка изменения ширины левой панели ---
             ".sidebar-handle { -fx-background-color: " + PANEL + "; }" +
             ".sidebar-handle:hover { -fx-background-color: #4a90d9; }" +

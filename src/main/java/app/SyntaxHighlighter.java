@@ -1,7 +1,6 @@
 package app;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.fxmisc.richtext.InlineCssTextArea;
@@ -46,7 +45,7 @@ final class SyntaxHighlighter {
 
         area.setStyle(0, text.length(), "-fx-fill: #d4d4d4;");
 
-        List<int[]> literals = findLiterals(text, language);
+        int[] literals = findLiterals(text, language);
 
         // Более поздняя подсветка перекрывает предыдущую.
         highlight(area, text, language.keywordsPattern(), COLOR_KEYWORD, "bold", literals);
@@ -56,6 +55,15 @@ final class SyntaxHighlighter {
         }
         highlight(area, text, language.numbersPattern(), COLOR_NUMBER, "normal", literals);
         highlightFunctions(area, text, language, literals);
+
+        if (language.labelPattern() != null) {
+            highlight(area, text, language.labelPattern(), 1,
+                    COLOR_FUNCTION, "bold", literals);
+        }
+        if (language.directivePattern() != null) {
+            highlight(area, text, language.directivePattern(), 1,
+                    COLOR_PREPROCESSOR, "bold", literals);
+        }
 
         if (language.preprocessorRegex != null) {
             highlight(area, text, Pattern.compile(language.preprocessorRegex, Pattern.MULTILINE),
@@ -67,26 +75,35 @@ final class SyntaxHighlighter {
         }
 
         // Строки и комментарии — поверх всего остального.
-        for (int[] range : literals) {
-            area.setStyle(range[0], range[1],
-                    range[2] == LITERAL_COMMENT
+        for (int r = 0; r < literals.length; r += 3) {
+            area.setStyle(literals[r], literals[r + 1],
+                    literals[r + 2] == LITERAL_COMMENT
                             ? "-fx-fill: " + COLOR_COMMENT + "; -fx-font-style: italic;"
                             : "-fx-fill: " + COLOR_STRING + ";");
         }
     }
 
     /** Совместимость со старым вызовом (универсальные правила). */
-    static List<int[]> findLiterals(String text) {
+    static int[] findLiterals(String text) {
         return findLiterals(text, Language.PLAIN);
     }
 
     /**
-     * Находит диапазоны {@code [start, end, тип]} строк и комментариев
-     * с учётом правил языка.
+     * Находит диапазоны {@code [start, end, тип, ...]} строк и комментариев
+     * с учётом правил языка. Сначала используется Zig/JNI, при недоступности —
+     * Java-реализация.
      */
-    static List<int[]> findLiterals(String text, Language language) {
+    static int[] findLiterals(String text, Language language) {
         if (language == null) language = Language.PLAIN;
-        List<int[]> ranges = new ArrayList<>();
+        int[] nativeRanges = NativeScanner.findLiterals(text, language);
+        if (nativeRanges != null) return nativeRanges;
+        return findLiteralsJava(text, language);
+    }
+
+    /** Java-фолбэк: сканер строк и комментариев. */
+    static int[] findLiteralsJava(String text, Language language) {
+        if (language == null) language = Language.PLAIN;
+        IntRanges ranges = new IntRanges();
         int n = text.length();
         int i = 0;
 
@@ -97,7 +114,7 @@ final class SyntaxHighlighter {
                 if (text.startsWith(pair[0], i)) {
                     int end = text.indexOf(pair[1], i + pair[0].length());
                     int stop = end < 0 ? n : end + pair[1].length();
-                    ranges.add(new int[]{i, stop, LITERAL_COMMENT});
+                    ranges.add(i, stop, LITERAL_COMMENT);
                     i = stop;
                     block = true;
                     break;
@@ -108,7 +125,7 @@ final class SyntaxHighlighter {
             // --- Rem-комментарии Basic / VBS ---
             if (language.remComments && isRemComment(text, i)) {
                 int stop = lineEnd(text, i);
-                ranges.add(new int[]{i, stop, LITERAL_COMMENT});
+                ranges.add(i, stop, LITERAL_COMMENT);
                 i = stop;
                 continue;
             }
@@ -123,7 +140,7 @@ final class SyntaxHighlighter {
             }
             if (lineToken != null) {
                 int stop = lineEnd(text, i);
-                ranges.add(new int[]{i, stop, LITERAL_COMMENT});
+                ranges.add(i, stop, LITERAL_COMMENT);
                 i = stop;
                 continue;
             }
@@ -136,7 +153,7 @@ final class SyntaxHighlighter {
                 String quote = text.substring(i, i + 3);
                 int end = text.indexOf(quote, i + 3);
                 int stop = end < 0 ? n : end + 3;
-                ranges.add(new int[]{i, stop, LITERAL_STRING});
+                ranges.add(i, stop, LITERAL_STRING);
                 i = stop;
                 continue;
             }
@@ -145,7 +162,7 @@ final class SyntaxHighlighter {
             if (language.verbatimAtStrings && c == '@'
                     && i + 1 < n && text.charAt(i + 1) == '"') {
                 int stop = scanVerbatim(text, i + 2);
-                ranges.add(new int[]{i, stop, LITERAL_STRING});
+                ranges.add(i, stop, LITERAL_STRING);
                 i = stop;
                 continue;
             }
@@ -154,7 +171,7 @@ final class SyntaxHighlighter {
             if (language.rawRStrings) {
                 int stop = scanRawString(text, i);
                 if (stop > i) {
-                    ranges.add(new int[]{i, stop, LITERAL_STRING});
+                    ranges.add(i, stop, LITERAL_STRING);
                     i = stop;
                     continue;
                 }
@@ -164,7 +181,7 @@ final class SyntaxHighlighter {
             if (language.cppRawStrings && text.startsWith("R\"", i)) {
                 int stop = scanCppRawString(text, i);
                 if (stop > i) {
-                    ranges.add(new int[]{i, stop, LITERAL_STRING});
+                    ranges.add(i, stop, LITERAL_STRING);
                     i = stop;
                     continue;
                 }
@@ -174,7 +191,7 @@ final class SyntaxHighlighter {
             if (language.luaLongStrings && c == '[') {
                 int stop = scanLuaLongString(text, i);
                 if (stop > i) {
-                    ranges.add(new int[]{i, stop, LITERAL_STRING});
+                    ranges.add(i, stop, LITERAL_STRING);
                     i = stop;
                     continue;
                 }
@@ -184,7 +201,7 @@ final class SyntaxHighlighter {
             if (c == '"' && language.doubleQuoteStrings) {
                 int stop = scanQuoted(text, i, '"', language.backslashEscape,
                         language.doubledQuoteEscape, false);
-                ranges.add(new int[]{i, stop, LITERAL_STRING});
+                ranges.add(i, stop, LITERAL_STRING);
                 i = stop;
                 continue;
             }
@@ -195,20 +212,20 @@ final class SyntaxHighlighter {
                 }
                 int stop = scanQuoted(text, i, '\'', language.backslashEscape,
                         language.doubledQuoteEscape, false);
-                ranges.add(new int[]{i, stop, LITERAL_STRING});
+                ranges.add(i, stop, LITERAL_STRING);
                 i = stop;
                 continue;
             }
             if (c == '`' && language.backtickStrings) {
                 int stop = scanQuoted(text, i, '`', language.backslashEscape, false, true);
-                ranges.add(new int[]{i, stop, LITERAL_STRING});
+                ranges.add(i, stop, LITERAL_STRING);
                 i = stop;
                 continue;
             }
 
             i++;
         }
-        return ranges;
+        return ranges.toArray();
     }
 
     // ===================== СКАНЕРЫ СТРОК =====================
@@ -344,7 +361,7 @@ final class SyntaxHighlighter {
     // ===================== ПОДСВЕТКА =====================
 
     private static void highlightFunctions(InlineCssTextArea area, String text,
-                                           Language language, List<int[]> literals) {
+                                           Language language, int[] literals) {
         Matcher matcher = language.functionsPattern().matcher(text);
         while (matcher.find()) {
             String name = matcher.group(1);
@@ -359,19 +376,60 @@ final class SyntaxHighlighter {
     }
 
     private static void highlight(InlineCssTextArea area, String text, Pattern pattern,
-                                  String color, String fontWeight, List<int[]> literals) {
+                                  String color, String fontWeight, int[] literals) {
+        highlight(area, text, pattern, 0, color, fontWeight, literals);
+    }
+
+    private static void highlight(InlineCssTextArea area, String text, Pattern pattern,
+                                  int group, String color, String fontWeight, int[] literals) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
-            if (overlaps(matcher.start(), matcher.end(), literals)) continue;
-            area.setStyle(matcher.start(), matcher.end(),
+            int start = matcher.start(group);
+            int end = matcher.end(group);
+            if (start < 0 || end <= start) continue;
+            if (overlaps(start, end, literals)) continue;
+            area.setStyle(start, end,
                     "-fx-fill: " + color + "; -fx-font-weight: " + fontWeight + ";");
         }
     }
 
-    private static boolean overlaps(int start, int end, List<int[]> literals) {
-        for (int[] range : literals) {
-            if (start < range[1] && end > range[0]) return true;
+    private static boolean overlaps(int start, int end, int[] literals) {
+        // Диапазоны отсортированы и не пересекаются: двоичный поиск вместо
+        // линейного прохода по всем строкам/комментариям на каждый токен.
+        int low = 0;
+        int high = literals.length / 3 - 1;
+        while (low <= high) {
+            int middle = low + (high - low) / 2;
+            int rangeStart = literals[middle * 3];
+            int rangeEnd = literals[middle * 3 + 1];
+            if (rangeEnd <= start) {
+                low = middle + 1;
+            } else if (rangeStart >= end) {
+                high = middle - 1;
+            } else {
+                return true;
+            }
         }
         return false;
+    }
+
+    /** Компактный построитель массива троек без boxing и List&lt;int[]&gt;. */
+    private static final class IntRanges {
+        private int[] data = new int[48];
+        private int size;
+
+        void add(int start, int end, int type) {
+            if (size + 3 > data.length) {
+                data = Arrays.copyOf(data, data.length * 2);
+            }
+            data[size] = start;
+            data[size + 1] = end;
+            data[size + 2] = type;
+            size += 3;
+        }
+
+        int[] toArray() {
+            return Arrays.copyOf(data, size);
+        }
     }
 }

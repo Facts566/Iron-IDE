@@ -7,6 +7,7 @@ import javafx.scene.control.Button;
 final class Tab {
     String title;
     Path path;          // null — безымянный (не сохранённый) файл
+    Language language;  // null — определить автоматически по расширению
     String text = "";
     String savedText = "";
     int caret;

@@ -20,7 +20,10 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.IndexRange;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -90,6 +93,8 @@ public class UI implements ProjectPanel.Host {
     private Button cutMenuItem;
     private Button copyMenuItem;
     private Button pasteMenuItem;
+    private ComboBox<Language> languageBox;
+    private boolean updatingLanguageBox;
 
     public UI() {
         root = new BorderPane();
@@ -137,15 +142,37 @@ public class UI implements ProjectPanel.Host {
     }
 
     private void onEditorTextChanged() {
-        SyntaxHighlighter.apply(codeField, Language.fromPath(currentFile));
+        if (codeField == null) return;
+        Language language = currentLanguage();
+        if (editorView != null && editorView.language() != language) {
+            editorView.setLanguage(language);
+        }
+        SyntaxHighlighter.apply(codeField, language);
+        updateLanguageBox(language);
         updateTitle();
+    }
+
+    /**
+     * Язык активной вкладки: явный выбор пользователя, расширение файла или
+     * эвристика для безымянного/неизвестного файла (например, `mov rax, rax`
+     * сразу распознаётся как ассемблер).
+     */
+    private Language currentLanguage() {
+        if (activeTab != null && activeTab.language != null) return activeTab.language;
+        Language language = Language.fromPath(currentFile);
+        if (language == Language.PLAIN) {
+            Language detected = Language.detectByContent(codeField.getText());
+            if (detected != Language.PLAIN) return detected;
+        }
+        return language;
     }
 
     /** Пересчитывает язык после смены пути/расширения файла. */
     private void refreshLanguage() {
-        Language language = Language.fromPath(currentFile);
+        Language language = currentLanguage();
         editorView.setLanguage(language);
         SyntaxHighlighter.apply(codeField, language);
+        updateLanguageBox(language);
     }
 
     // ================= НАСТРОЙКИ =================
@@ -157,8 +184,10 @@ public class UI implements ProjectPanel.Host {
         if (codeField != null) {
             int size = Math.max(Settings.MIN_FONT_SIZE,
                     Math.min(Settings.MAX_FONT_SIZE, settings.fontSize));
+            String family = AppFonts.resolve(settings.fontPath, settings.fontFamily);
             codeField.setStyle("-fx-background-color: " + Styles.BACKGROUND
-                    + "; -fx-font-size: " + size + "px;");
+                    + "; -fx-font-size: " + size + "px; "
+                    + AppFonts.cssFamily(family));
             codeField.setWrapText(settings.wordWrap);
             codeField.requestLayout();
         }
@@ -222,8 +251,16 @@ public class UI implements ProjectPanel.Host {
         setMenuVisible(fileMenu, false);
         setMenuVisible(editMenu, false);
 
-        menuRow = new HBox(fileMenuButton, editMenuButton);
+        Label languageLabel = new Label("Language");
+        languageLabel.getStyleClass().add("language-label");
+        languageBox = createLanguageBox();
+
+        Region menuSpacer = new Region();
+        HBox.setHgrow(menuSpacer, Priority.ALWAYS);
+        menuRow = new HBox(fileMenuButton, editMenuButton, menuSpacer,
+                languageLabel, languageBox);
         menuRow.setStyle(Styles.backgroundStyle(Styles.BACKGROUND));
+        menuRow.setAlignment(Pos.CENTER_LEFT);
 
         tabBar = createTabBar();
 
@@ -241,6 +278,55 @@ public class UI implements ProjectPanel.Host {
         activateTab(first);
 
         return topPanel;
+    }
+
+    private ComboBox<Language> createLanguageBox() {
+        ComboBox<Language> box = new ComboBox<>();
+        box.getItems().setAll(Language.all());
+        box.getStyleClass().add("language-combo");
+        box.setPrefWidth(150);
+        box.setMaxWidth(150);
+        box.setVisibleRowCount(12);
+        box.setFocusTraversable(false);
+
+        box.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Language item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? "" : item.displayName);
+            }
+        });
+        box.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Language item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? "" : item.displayName);
+            }
+        });
+        box.setOnAction(event -> {
+            if (updatingLanguageBox || activeTab == null) return;
+            Language selected = box.getValue();
+            if (selected == null) return;
+            activeTab.language = selected;
+            applyLanguage(selected);
+            closeMenus();
+            codeField.requestFocus();
+        });
+        return box;
+    }
+
+    private void applyLanguage(Language language) {
+        Language next = language == null ? Language.PLAIN : language;
+        editorView.setLanguage(next);
+        SyntaxHighlighter.apply(codeField, next);
+        updateLanguageBox(next);
+    }
+
+    private void updateLanguageBox(Language language) {
+        if (languageBox == null) return;
+        updatingLanguageBox = true;
+        languageBox.setValue(language == null ? Language.PLAIN : language);
+        updatingLanguageBox = false;
     }
 
     private VBox buildFileMenu() {
@@ -568,7 +654,10 @@ public class UI implements ProjectPanel.Host {
         currentFile = tab.path;
         savedText = tab.savedText;
 
-        editorView.setLanguage(Language.fromPath(currentFile));
+        Language language = tab.language != null
+                ? tab.language : Language.fromPath(currentFile);
+        editorView.setLanguage(language);
+        updateLanguageBox(language);
 
         codeField.replaceText(tab.text);
         codeField.moveTo(Math.min(tab.caret, tab.text.length()));
@@ -635,6 +724,7 @@ public class UI implements ProjectPanel.Host {
         if (activeTab != null && activeTab.path == null && codeField.getText().isEmpty()) {
             activeTab.path = path;
             activeTab.title = title;
+            activeTab.language = null; // язык снова определяется по расширению
             activeTab.text = content;
             activeTab.savedText = content;
             activeTab.caret = 0;

@@ -23,6 +23,10 @@ final class Settings {
     boolean wordWrap = false;
     boolean showMinimap = true;
     boolean showLineNumbers = true;
+    /** Путь к выбранному пользователем файлу шрифта; пусто — системный. */
+    String fontPath = "";
+    /** Название семейства, полученное при загрузке файла шрифта. */
+    String fontFamily = "";
 
     private static Settings instance;
 
@@ -52,6 +56,8 @@ final class Settings {
         wordWrap = other.wordWrap;
         showMinimap = other.showMinimap;
         showLineNumbers = other.showLineNumbers;
+        fontPath = other.fontPath == null ? "" : other.fontPath;
+        fontFamily = other.fontFamily == null ? "" : other.fontFamily;
     }
 
     /** Создаёт независимую копию (для диалога настроек). */
@@ -69,6 +75,8 @@ final class Settings {
         properties.setProperty("wordWrap", Boolean.toString(wordWrap));
         properties.setProperty("showMinimap", Boolean.toString(showMinimap));
         properties.setProperty("showLineNumbers", Boolean.toString(showLineNumbers));
+        properties.setProperty("fontPath", fontPath);
+        properties.setProperty("fontFamily", fontFamily);
 
         Path path = configPath();
         try {
@@ -102,6 +110,8 @@ final class Settings {
         settings.showMinimap = parseBoolean(properties.getProperty("showMinimap"), settings.showMinimap);
         settings.showLineNumbers = parseBoolean(
                 properties.getProperty("showLineNumbers"), settings.showLineNumbers);
+        settings.fontPath = properties.getProperty("fontPath", "").trim();
+        settings.fontFamily = properties.getProperty("fontFamily", "").trim();
         return settings;
     }
 

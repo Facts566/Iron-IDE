@@ -43,3 +43,43 @@ jlink {
     }
 }
 
+// ===================== Нативный сканер (Zig) =====================
+
+def nativeBuildDir = layout.buildDirectory.dir("native")
+def nativeLibrary = nativeBuildDir.map { it.file("libiron_native.so") }
+def nativeResourcesDir = layout.buildDirectory.dir("native-resources")
+
+tasks.register("compileNative", Exec) {
+    description = "Compiles the Zig/JNI scanner"
+    group = "build"
+
+    def output = nativeLibrary.get().asFile
+    inputs.file("src/main/native/iron_native.zig")
+    inputs.file("src/main/native/jni.zig")
+    outputs.file(output)
+
+    doFirst {
+        output.parentFile.mkdirs()
+    }
+
+    commandLine "zig", "build-lib", "src/main/native/iron_native.zig",
+            "-dynamic", "-fPIC", "-O", "ReleaseFast", "-lc",
+            "-femit-bin=${output.absolutePath}"
+}
+
+tasks.register("copyNative", Copy) {
+    description = "Places the native scanner into application resources"
+    group = "build"
+    dependsOn "compileNative"
+    from(nativeBuildDir) {
+        include "libiron_native.so"
+    }
+    into(nativeResourcesDir.map { it.dir("app") })
+}
+
+sourceSets.main.resources.srcDir(nativeResourcesDir)
+
+tasks.named("processResources") {
+    dependsOn "copyNative"
+}
+

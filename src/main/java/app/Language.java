@@ -86,11 +86,15 @@ final class Language {
     final String numberRegex;
     final String preprocessorRegex;
     final String annotationRegex;
+    final String labelRegex;
+    final String directiveRegex;
 
     private Pattern functionsPattern;
     private Pattern keywordsPattern;
     private Pattern typesPattern;
     private Pattern numbersPattern;
+    private Pattern labelPattern;
+    private Pattern directivePattern;
 
     private Language(Builder b) {
         this.displayName = b.displayName;
@@ -116,6 +120,8 @@ final class Language {
         this.numberRegex = b.numberRegex;
         this.preprocessorRegex = b.preprocessorRegex;
         this.annotationRegex = b.annotationRegex;
+        this.labelRegex = b.labelRegex;
+        this.directiveRegex = b.directiveRegex;
     }
 
     static {
@@ -153,7 +159,12 @@ final class Language {
                         "nonlocal not or pass raise return try while with yield match case")
                 .types(
                         "str int float complex bool list dict set tuple bytes bytearray " +
-                        "memoryview frozenset object type range self cls")
+                        "memoryview frozenset object type range self cls " +
+                        "print len enumerate zip map filter sum min max abs all any round " +
+                        "sorted reversed open input isinstance issubclass getattr setattr " +
+                        "hasattr delattr iter next eval exec repr hash id format property " +
+                        "staticmethod classmethod super Exception ValueError TypeError KeyError " +
+                        "IndexError RuntimeError OSError")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -176,7 +187,10 @@ final class Language {
                         "boolean byte char short int long float double void String Object " +
                         "Integer Long Double Float Boolean Character Byte Short List Map Set " +
                         "ArrayList HashMap HashSet Optional Stream Function Consumer Supplier " +
-                        "Exception RuntimeException Thread Runnable")
+                        "Exception RuntimeException Thread Runnable System Math Collections " +
+                        "Arrays Objects StringBuilder StringBuffer Iterable Iterator Collection " +
+                        "Queue Deque LinkedList TreeMap TreeSet LocalDate LocalDateTime " +
+                        "Duration Instant Path Files File IOException")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -198,7 +212,9 @@ final class Language {
                 .types(
                         "Array Object String Number Boolean Function Symbol Promise Map Set " +
                         "WeakMap WeakSet Date RegExp Error JSON Math console document window " +
-                        "globalThis any bigint")
+                        "globalThis any bigint undefined NaN Infinity setTimeout clearTimeout " +
+                        "setInterval clearInterval fetch Request Response URL Buffer process " +
+                        "require module exports")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -223,7 +239,9 @@ final class Language {
                 .types(
                         "bool byte char decimal double dynamic float int long object sbyte " +
                         "short string uint ulong ushort void var String Object List Dictionary " +
-                        "IEnumerable Task Action Func Nullable Exception")
+                        "IEnumerable Task Action Func Nullable Exception Console Math Convert " +
+                        "DateTime TimeSpan Guid Uri IList ICollection IDictionary ValueTask " +
+                        "Stream File Directory Path Encoding")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .build();
@@ -242,8 +260,9 @@ final class Language {
                         "macro_rules union")
                 .types(
                         "i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char " +
-                        "str String Vec Option Result Box Rc Arc HashMap HashSet BTreeMap " +
-                        "BTreeSet Some None Ok Err")
+                        "str String Vec VecDeque Option Result Box Rc Arc RefCell Cell HashMap " +
+                        "HashSet BTreeMap BTreeSet LinkedList Cow Path PathBuf OsStr OsString " +
+                        "Some None Ok Err")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("#!?\\[[^\\]\\n]*\\]")
@@ -269,7 +288,8 @@ final class Language {
                 .types(
                         "bool byte ubyte short ushort int uint long ulong cent ucent float " +
                         "double real ifloat idouble ireal cfloat cdouble creal char wchar dchar " +
-                        "string wstring dstring size_t ptrdiff_t")
+                        "string wstring dstring size_t ptrdiff_t writeln writefln write " +
+                        "readln toString length dup idup")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .preprocessor("(?m)^\\s*#\\s*[A-Za-z_]\\w*")
@@ -333,7 +353,8 @@ final class Language {
                         "try volatile while trait it")
                 .types(
                         "Boolean Byte Character Class Double Float Integer Long Short String " +
-                        "Object List Map Set Closure GString Range BigDecimal BigInteger")
+                        "Object List Map Set Closure GString Range BigDecimal BigInteger " +
+                        "println print sprintf each collect findAll")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -353,7 +374,7 @@ final class Language {
                 .types(
                         "Int Long Short Byte Char Float Double Boolean Unit String Any AnyRef " +
                         "AnyVal Nothing Null List Seq Set Map Option Some None Either Left " +
-                        "Right Future")
+                        "Right Future Vector ArrayBuffer StringBuilder println print readLine")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -377,7 +398,7 @@ final class Language {
                 .types(
                         "Any Unit Nothing String Int Long Short Byte Char Float Double Boolean " +
                         "List MutableList Set MutableSet Map MutableMap Array IntArray LongArray " +
-                        "BooleanArray")
+                        "BooleanArray println print readLine require check error lazy")
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("@[A-Za-z_]\\w*")
@@ -458,25 +479,47 @@ final class Language {
                 .annotation("@[A-Za-z_]\\w*")
                 .build();
 
-        // ---- Assembler (x86 / NASM / GAS) ----
+        // ---- Assembler (x86 / x86-64 / NASM / GAS) ----
         ASSEMBLER = new Builder("Assembler")
                 .extensions(".asm", ".s", ".nasm", ".a51")
                 .lineComments(";", "#", "//")
                 .blockComment("/*", "*/")
                 .caseInsensitive()
                 .keywords(
-                        "mov movabs lea push pop add sub mul imul div idiv inc dec neg cmp test " +
-                        "and or xor not shl shr sal sar rol ror jmp je jne jz jnz jg jge jl jle " +
-                        "ja jae jb jbe jc jnc call ret leave enter nop int syscall sysenter hlt " +
-                        "cpuid rdtsc xchg cmpxchg stosb stosw stosd movsb movsw movsd rep repe " +
-                        "repne loop loope loopne section global extern db dw dd dq equ align " +
-                        "bits org times byte word dword qword ptr offset")
+                        "mov movabs movzx movsx movsxd lea push pop pushf popf add adc sub sbb " +
+                        "mul imul div idiv inc dec neg cmp test and or xor not shl shr sal sar " +
+                        "rol ror rcl rcr bt bts btr btc bsf bsr popcnt lzcnt tzcnt " +
+                        "jmp je jne jz jnz jg jge jl jle ja jae jb jbe jc jnc jo jno js jns jp jnp " +
+                        "call ret retn leave enter nop int into iret iretd syscall sysenter hlt " +
+                        "cpuid rdtsc rdtscp xchg xadd cmpxchg cmpxchg8b cmpxchg16b bswap " +
+                        "stosb stosw stosd stosq movsb movsw movsd movsq lodsb lodsw lodsd lodsq " +
+                        "scasb scasw scasd scasq cmpsb cmpsw cmpsd cmpsq rep repe repz repne repnz " +
+                        "loop loope loopz loopne loopnz clc stc cmc cli sti cld std " +
+                        "fld fst fstp fadd fsub fmul fdiv " +
+                        "vaddps vaddpd vsubps vsubpd vmulps vmulpd vdivps vdivpd " +
+                        "vmovaps vmovapd vmovups vmovupd vmovdqa vmovdqu vpxor vpand vpor " +
+                        "section segment global globl extern public db dw dd dq dt equ set align " +
+                        "p2align balign bits org times byte word dword qword ptr offset " +
+                        "resb resw resd resq rest incbin")
                 .types(
-                        "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 " +
-                        "eax ebx ecx edx esi edi ebp esp ax bx cx dx si di bp sp " +
-                        "al ah bl bh cl ch dl dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 " +
+                        "rax rbx rcx rdx rsi rdi rbp rsp rip r8 r9 r10 r11 r12 r13 r14 r15 " +
+                        "eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp ip " +
+                        "al ah bl bh cl ch dl dh sil dil spl bpl r8b r9b r10b r11b r12b r13b " +
+                        "r14b r15b r8w r9w r10w r11w r12w r13w r14w r15w " +
+                        "r8d r9d r10d r11d r12d r13d r14d r15d " +
+                        "cs ds es fs gs ss cr0 cr2 cr3 cr4 dr0 dr1 dr2 dr3 dr6 dr7 " +
+                        "rflags eflags flags xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 " +
                         "xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15 " +
-                        "ymm0 ymm1 ymm2 ymm3 ymm4 ymm5 ymm6 ymm7")
+                        "ymm0 ymm1 ymm2 ymm3 ymm4 ymm5 ymm6 ymm7 " +
+                        "ymm8 ymm9 ymm10 ymm11 ymm12 ymm13 ymm14 ymm15 " +
+                        "zmm0 zmm1 zmm2 zmm3 zmm4 zmm5 zmm6 zmm7 k0 k1 k2 k3 k4 k5 k6 k7")
+                .label("(?m)^[ \\t]*([A-Za-z_.$][A-Za-z0-9_.$]*)[ \\t]*:")
+                .directive("(?m)(?:^[ \\t]*|(?<=\\s))(\\.?(?:text|data|bss|rodata|section|" +
+                        "segment|globl|global|extern|public|type|size|align|p2align|balign|" +
+                        "byte|word|long|int|quad|octa|ascii|asciz|string|zero|space|org|equ|" +
+                        "set|macro|endm|include|incbin|intel_syntax|att_syntax|db|dw|dd|dq|" +
+                        "dt|resb|resw|resd|resq|rest|times|bits|default|%define|%include|" +
+                        "%macro|%endmacro|%assign))\\b")
                 .number(NUM_ASSEMBLER)
                 .build();
 
@@ -531,6 +574,59 @@ final class Language {
         return fromFileName(path.getFileName().toString());
     }
 
+    /** Все языки в том порядке, в котором они показываются в списке. */
+    static List<Language> all() {
+        return List.copyOf(ALL);
+    }
+
+    private static final Pattern ASM_INSTRUCTION = Pattern.compile(
+            "(?i)^\\s*(?:[A-Za-z_.$][A-Za-z0-9_.$]*\\s*:\\s*)?"
+            + "(?:mov|movzx|movsx|movsxd|lea|push|pop|add|adc|sub|sbb|mul|imul|div|idiv|"
+            + "inc|dec|neg|cmp|test|and|or|xor|not|shl|shr|sal|sar|rol|ror|jmp|je|jne|jz|"
+            + "jnz|jg|jge|jl|jle|ja|jae|jb|jbe|call|ret|leave|enter|nop|int|syscall|sysenter|"
+            + "hlt|cpuid|rdtsc|xchg|cmpxchg|bswap|stosb|stosw|stosd|stosq|movsb|movsw|movsd|"
+            + "movsq|lodsb|lodsw|lodsd|lodsq|scasb|scasw|scasd|scasq|cmpsb|cmpsw|cmpsd|cmpsq|"
+            + "rep|repe|repne|loop|loope|loopne|fld|fst|fstp|fadd|fsub|fmul|fdiv|"
+            + "vaddps|vaddpd|vsubps|vsubpd|vmulps|vmulpd|vdivps|vdivpd|vmovaps|vmovups|"
+            + "vmovdqa|vmovdqu|vpxor|vpand|vpor)\\b");
+
+    private static final Pattern ASM_REGISTER = Pattern.compile(
+            "(?i)\\b(?:rax|rbx|rcx|rdx|rsi|rdi|rbp|rsp|rip|r8|r9|r10|r11|r12|r13|r14|r15|"
+            + "eax|ebx|ecx|edx|esi|edi|ebp|esp|eip|ax|bx|cx|dx|si|di|bp|sp|ip|al|ah|bl|bh|"
+            + "cl|ch|dl|dh|xmm\\d+|ymm\\d+|zmm\\d+|k[0-7])\\b");
+
+    private static final Pattern ASM_DIRECTIVE = Pattern.compile(
+            "(?im)^\\s*(?:\\.?(?:text|data|bss|rodata|section|segment|globl|global|extern|"
+            + "public|type|size|align|p2align|balign|bits|org|db|dw|dd|dq|dt|equ|times)|"
+            + "%define|%include|%macro|%endmacro|%assign)\\b");
+
+    /**
+     * Небольшое эвристическое определение ассемблера для безымянной вкладки.
+     * Это нужно, чтобы {@code mov rax, rax} начинал подсвечиваться сразу,
+     * без сохранения файла с расширением {@code .asm}.
+     */
+    static Language detectByContent(String text) {
+        if (text == null || text.isBlank()) return PLAIN;
+        String[] lines = text.split("\\R", -1);
+        int confidence = 0;
+        int examined = 0;
+        for (String line : lines) {
+            if (examined++ >= 200) break;
+            if (line.isBlank()) continue;
+
+            if (ASM_DIRECTIVE.matcher(line).find()) {
+                confidence += 2;
+                continue;
+            }
+            if (ASM_INSTRUCTION.matcher(line).find()
+                    && ASM_REGISTER.matcher(line).find()) {
+                confidence += 2;
+                if (confidence >= 2) return ASSEMBLER;
+            }
+        }
+        return confidence >= 2 ? ASSEMBLER : PLAIN;
+    }
+
     // ===================== СКОМПИЛИРОВАННЫЕ ШАБЛОНЫ =====================
 
     Pattern functionsPattern() {
@@ -559,6 +655,28 @@ final class Language {
             numbersPattern = Pattern.compile(numberRegex);
         }
         return numbersPattern;
+    }
+
+    Pattern labelPattern() {
+        if (labelRegex == null) return null;
+        if (labelPattern == null) {
+            labelPattern = compileSpecial(labelRegex);
+        }
+        return labelPattern;
+    }
+
+    Pattern directivePattern() {
+        if (directiveRegex == null) return null;
+        if (directivePattern == null) {
+            directivePattern = compileSpecial(directiveRegex);
+        }
+        return directivePattern;
+    }
+
+    private Pattern compileSpecial(String regex) {
+        int flags = Pattern.MULTILINE;
+        if (caseInsensitive) flags |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        return Pattern.compile(regex, flags);
     }
 
     private Pattern compileWords(Set<String> words) {
@@ -615,6 +733,8 @@ final class Language {
         String numberRegex = NUM_COMMON;
         String preprocessorRegex;
         String annotationRegex;
+        String labelRegex;
+        String directiveRegex;
 
         Builder(String displayName) {
             this.displayName = displayName;
@@ -727,6 +847,16 @@ final class Language {
 
         Builder annotation(String regex) {
             annotationRegex = regex;
+            return this;
+        }
+
+        Builder label(String regex) {
+            labelRegex = regex;
+            return this;
+        }
+
+        Builder directive(String regex) {
+            directiveRegex = regex;
             return this;
         }
 

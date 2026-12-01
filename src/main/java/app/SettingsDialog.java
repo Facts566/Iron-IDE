@@ -1,14 +1,21 @@
 package app;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.util.Optional;
 import javafx.geometry.Insets;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
 /**
@@ -49,12 +56,61 @@ final class SettingsDialog {
         CheckBox showLineNumbers = new CheckBox("Показывать номера строк");
         showLineNumbers.setSelected(draft.showLineNumbers);
 
+        TextField fontField = new TextField(fontLabel(draft));
+        fontField.setEditable(false);
+        fontField.setPrefWidth(230);
+        Button chooseFont = new Button("Выбрать…");
+        Button resetFont = new Button("Сбросить");
+        HBox fontRow = new HBox(6, fontField, chooseFont, resetFont);
+        HBox.setHgrow(fontField, Priority.ALWAYS);
+
+        chooseFont.setOnAction(event -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Выбрать шрифт редактора");
+            if (draft.fontPath != null && !draft.fontPath.isBlank()) {
+                try {
+                    Path currentFont = Path.of(draft.fontPath);
+                    if (currentFont.getParent() != null
+                            && currentFont.getParent().toFile().isDirectory()) {
+                        chooser.setInitialDirectory(currentFont.getParent().toFile());
+                    }
+                } catch (RuntimeException ignored) {
+                    // Некорректный старый путь — откроем файловый диалог по умолчанию.
+                }
+            }
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                    "Шрифты", "*.ttf", "*.otf", "*.ttc", "*.otc"));
+            chooser.getExtensionFilters().add(
+                    new FileChooser.ExtensionFilter("Все файлы", "*.*"));
+
+            File selected = chooser.showOpenDialog(owner);
+            if (selected == null) return;
+
+            String family = AppFonts.familyOf(selected.toPath());
+            if (family.isBlank()) {
+                Dialogs.showError(owner, "Не удалось загрузить шрифт",
+                        "Файл не является шрифтом или повреждён:\n" + selected.getAbsolutePath());
+                return;
+            }
+            draft.fontPath = selected.getAbsolutePath();
+            draft.fontFamily = family;
+            fontField.setText(family);
+        });
+
+        resetFont.setOnAction(event -> {
+            draft.fontPath = "";
+            draft.fontFamily = "";
+            fontField.setText("По умолчанию");
+        });
+
         GridPane grid = new GridPane();
         grid.setHgap(14);
         grid.setVgap(12);
         grid.setPadding(new Insets(18, 20, 6, 20));
 
         int row = 0;
+        grid.add(new Label("Шрифт редактора"), 0, row);
+        grid.add(fontRow, 1, row++);
         grid.add(new Label("Размер шрифта"), 0, row);
         grid.add(fontSize, 1, row++);
         grid.add(new Label("Ширина отступа (пробелов)"), 0, row);
@@ -68,7 +124,7 @@ final class SettingsDialog {
         grid.add(hint, 0, row, 2, 1);
 
         dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().setPrefWidth(420);
+        dialog.getDialogPane().setPrefWidth(560);
         dialog.setOnShowing(event -> Dialogs.styleDialog(dialog.getDialogPane()));
 
         Optional<ButtonType> result = dialog.showAndWait();
@@ -82,6 +138,13 @@ final class SettingsDialog {
         updated.showMinimap = showMinimap.isSelected();
         updated.showLineNumbers = showLineNumbers.isSelected();
         return Optional.of(updated);
+    }
+
+    private static String fontLabel(Settings settings) {
+        if (settings.fontFamily != null && !settings.fontFamily.isBlank()) {
+            return settings.fontFamily;
+        }
+        return "По умолчанию";
     }
 
     /** Учитывает текст, введённый в поле прямым набором (без Enter). */

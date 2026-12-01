@@ -31,11 +31,14 @@ final class Dialogs {
 
         chooser.getExtensionFilters().addAll(
                 new FileChooser.ExtensionFilter("Исходники и текст",
-                        "*.java", "*.py", "*.pyw", "*.js", "*.mjs", "*.ts", "*.tsx",
-                        "*.c", "*.h", "*.cpp", "*.hpp", "*.cc", "*.cxx", "*.cs",
-                        "*.rs", "*.d", "*.go", "*.groovy", "*.scala", "*.sc", "*.kt", "*.kts",
-                        "*.lua", "*.bas", "*.vb", "*.vbs", "*.gd", "*.asm", "*.s",
-                        "*.pas", "*.pp", "*.dpr", "*.php", "*.rb", "*.sh", "*.sql",
+                        "*.java", "*.py", "*.pyw", "*.pyi", "*.js", "*.mjs", "*.cjs",
+                        "*.jsx", "*.ts", "*.tsx", "*.c", "*.h", "*.cpp", "*.hpp", "*.cc",
+                        "*.cxx", "*.hh", "*.hxx", "*.ino", "*.ipp", "*.tpp", "*.cs",
+                        "*.rs", "*.d", "*.di", "*.go", "*.groovy", "*.gvy", "*.gy", "*.gsh",
+                        "*.scala", "*.sc", "*.kt", "*.kts", "*.lua", "*.bas", "*.bi", "*.bb",
+                        "*.vb", "*.vbs", "*.vba", "*.cls", "*.frm", "*.gd", "*.asm", "*.s",
+                        "*.S", "*.nasm", "*.a51", "*.pas", "*.pp", "*.p", "*.dpr",
+                        "*.dpk", "*.lpr", "*.php", "*.rb", "*.sh", "*.sql",
                         "*.html", "*.css", "*.xml", "*.json", "*.md", "*.txt"),
                 new FileChooser.ExtensionFilter("Все файлы", "*.*")
         );

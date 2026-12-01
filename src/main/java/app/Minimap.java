@@ -1,6 +1,5 @@
 package app;
 
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javafx.animation.PauseTransition;
@@ -144,7 +143,7 @@ final class Minimap extends Region {
         gc.setFill(SEPARATOR);
         gc.fillRect(0, 0, 1, h);
 
-        List<int[]> literals = SyntaxHighlighter.findLiterals(text, language);
+        int[] literals = SyntaxHighlighter.findLiterals(text, language);
         int literalIndex = 0;
         int offset = 0;
 
@@ -152,8 +151,8 @@ final class Minimap extends Region {
             String line = lines[Math.min(i, lines.length - 1)];
 
             // пропускаем литералы, которые закончились до начала строки
-            while (literalIndex < literals.size() && literals.get(literalIndex)[1] <= offset) {
-                literalIndex++;
+            while (literalIndex < literals.length && literals[literalIndex + 1] <= offset) {
+                literalIndex += 3;
             }
 
             if (i % step == 0) {
@@ -173,7 +172,7 @@ final class Minimap extends Region {
 
     /** Определяет цвет каждого символа строки (не дальше visibleLength). */
     private byte[] classify(String line, int visibleLength, int offset,
-                            List<int[]> literals, int literalIndex) {
+                            int[] literals, int literalIndex) {
         byte[] colors = new byte[visibleLength];
         String visible = line.substring(0, visibleLength);
 
@@ -185,14 +184,22 @@ final class Minimap extends Region {
         }
         mark(colors, visible, language.keywordsPattern(), KEYWORD, 0);
         mark(colors, visible, language.numbersPattern(), NUMBER, 0);
+        if (language.labelPattern() != null) {
+            mark(colors, visible, language.labelPattern(), FUNCTION, 1);
+        }
+        if (language.directivePattern() != null) {
+            mark(colors, visible, language.directivePattern(), KEYWORD, 1);
+        }
 
         // строки и комментарии — поверх остального
-        for (int i = literalIndex; i < literals.size(); i++) {
-            int[] range = literals.get(i);
-            if (range[0] >= offset + visibleLength) break;
-            int start = Math.max(range[0], offset) - offset;
-            int end = Math.min(range[1], offset + visibleLength) - offset;
-            byte color = range[2] == SyntaxHighlighter.LITERAL_COMMENT ? COMMENT : STRING;
+        for (int i = literalIndex; i < literals.length; i += 3) {
+            int rangeStart = literals[i];
+            int rangeEnd = literals[i + 1];
+            if (rangeStart >= offset + visibleLength) break;
+            int start = Math.max(rangeStart, offset) - offset;
+            int end = Math.min(rangeEnd, offset + visibleLength) - offset;
+            byte color = literals[i + 2] == SyntaxHighlighter.LITERAL_COMMENT
+                    ? COMMENT : STRING;
             for (int k = Math.max(0, start); k < end; k++) colors[k] = color;
         }
         return colors;

@@ -62,6 +62,22 @@ final class BlockFrames {
 
     /** Возвращает все блоки в тексте с учётом правил языка. */
     static List<Block> detect(String text, Language language) {
+        if (text.isEmpty()) return List.of();
+
+        int[] nativeBlocks = NativeScanner.detectBlocks(text, language);
+        if (nativeBlocks != null) {
+            List<Block> blocks = new ArrayList<>(nativeBlocks.length / 3);
+            for (int i = 0; i < nativeBlocks.length; i += 3) {
+                blocks.add(new Block(nativeBlocks[i], nativeBlocks[i + 1],
+                        nativeBlocks[i + 2] != 0));
+            }
+            return blocks;
+        }
+        return detectJava(text, language);
+    }
+
+    /** Java-фолбэк поиска блоков. */
+    static List<Block> detectJava(String text, Language language) {
         List<Block> blocks = new ArrayList<>();
         if (text.isEmpty()) return blocks;
 
@@ -100,8 +116,10 @@ final class BlockFrames {
     /** Заменяет содержимое строк и комментариев пробелами (переводы строк остаются). */
     private static String maskLiterals(String text, Language language) {
         char[] chars = text.toCharArray();
-        for (int[] range : SyntaxHighlighter.findLiterals(text, language)) {
-            for (int i = range[0]; i < range[1] && i < chars.length; i++) {
+        int[] ranges = SyntaxHighlighter.findLiterals(text, language);
+        for (int r = 0; r < ranges.length; r += 3) {
+            int end = Math.min(ranges[r + 1], chars.length);
+            for (int i = ranges[r]; i < end; i++) {
                 if (chars[i] != '\n') chars[i] = ' ';
             }
         }
