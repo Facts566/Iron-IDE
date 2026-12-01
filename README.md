@@ -10,7 +10,7 @@ Iron IDE is a next-generation lightweight development environment. No Electron. 
 | Feature | VS Code / JetBrains | Iron IDE |
 | :--- | :--- | :--- |
 | **Size** | 300 MB – 2 GB+ | **~36 MB** |
-| **Languages** | Requires plugins | **18 languages out of the box** |
+| **Languages** | Requires plugins | **19 languages out of the box** |
 | **Architecture** | "Lego" made of extensions | **Monolithic core** |
 | **Code Structure** | Flat text | **Visual block frames** |
 
@@ -25,8 +25,8 @@ This changes how you perceive code: you see the architecture, not just text.
 
 ### 2. Everything Out of the Box (No Extensions)
 We abandoned the extension system for stability and speed. Language support is built directly into the core:
-# ✅ Python, Java, JavaScript, C#, Rust, D  
-# ✅ C/C++, Go, Groovy, Scala, Kotlin, Lua  
+# ✅ Python, Java, JavaScript, TypeScript, C#, Rust, D  
+# ✅ C, C++, Go, Groovy, Scala, Kotlin, Lua  
 # ✅ Basic, VBS, GDScript, Assembler, Pascal  
 
 No version conflicts. No telemetry from third-party plugins. It just works.
