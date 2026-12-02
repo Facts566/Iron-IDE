@@ -25,8 +25,13 @@ This changes how you perceive code: you see the architecture, not just text.
 
 ### 2. Everything Out of the Box (No Extensions)
 We abandoned the extension system for stability and speed. Language support is built directly into the core:
+<<<<<<< HEAD
 # ✅ Python, Java, JavaScript, C#, Rust, Zig, D  
 # ✅ C/C++, Go, Groovy, Scala, Kotlin, Lua  
+=======
+# ✅ Plain(Text), Python, Java, JavaScript, C#, Rust, D  
+# ✅ C, C++, Go, Groovy, Scala, Kotlin, Lua  
+>>>>>>> b50cbde0ef9c407d3c8d1cf034ce5e2c26beaa8f
 # ✅ Basic, VBS, GDScript, Assembler, Pascal  
 
 No version conflicts. No telemetry from third-party plugins. It just works.
