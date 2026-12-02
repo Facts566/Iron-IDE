@@ -24,6 +24,8 @@ const F_BACKTICK: u32 = 1 << 8;
 const F_BACKSLASH_ESCAPE: u32 = 1 << 9;
 const F_DOUBLED_QUOTE_ESCAPE: u32 = 1 << 10;
 const F_RUST_LIFETIMES: u32 = 1 << 11;
+const F_ZIG_MULTILINE: u32 = 1 << 12;
+const F_NESTED_BLOCK: u32 = 1 << 13;
 
 const OOP_WORDS = [_][]const u8{
     "class",     "struct",    "enum",      "interface", "trait",
@@ -240,6 +242,48 @@ fn lineEnd(text: []const u16, from: usize) usize {
     return i;
 }
 
+fn isLineStart(text: []const u16, index: usize) bool {
+    return index == 0 or text[index - 1] == '\n';
+}
+
+/// Блочный комментарий, в котором открывающая последовательность вложена
+/// (например, комментарии Zig). Возвращает позицию сразу после последнего
+/// закрывающего токена или конец текста, если комментарий не закрыт.
+fn indexOfNestedToken(text: []const u16, from: usize,
+    open: []const u8, close: []const u8) usize
+{
+    var depth: usize = 1;
+    var i = from;
+    while (i < text.len) {
+        if (startsWith(text, i, open)) {
+            depth += 1;
+            i += open.len;
+            continue;
+        }
+        if (startsWith(text, i, close)) {
+            depth -= 1;
+            i += close.len;
+            if (depth == 0) return i;
+            continue;
+        }
+        i += 1;
+    }
+    return text.len;
+}
+
+/// Многострочная строка Zig: каждая её строка начинается с `\\`,
+/// экранирование внутри не не работает.
+fn scanZigMultiline(text: []const u16, start: usize) usize {
+    var i = start;
+    while (i < text.len) {
+        i = lineEnd(text, i);
+        if (i >= text.len) break;
+        i += 1; // '\n'
+        if (!startsWith(text, i, "\\\\")) break;
+    }
+    return i;
+}
+
 fn isAsciiLetter(ch: u16) bool {
     return (ch >= 'A' and ch <= 'Z') or (ch >= 'a' and ch <= 'z');
 }
@@ -453,7 +497,9 @@ fn scanLiterals(text: []const u16, config: *const Config, ranges: *IntBuffer) !v
             if (!startsWith(text, i, open)) continue;
 
             const close = config.block_closes[block_index].bytes;
-            const stop = if (indexOfToken(text, i + open.len, close)) |end|
+            const stop = if ((config.flags & F_NESTED_BLOCK) != 0)
+                indexOfNestedToken(text, i + open.len, open, close)
+            else if (indexOfToken(text, i + open.len, close)) |end|
                 end + close.len
             else
                 text.len;
@@ -484,6 +530,15 @@ fn scanLiterals(text: []const u16, config: *const Config, ranges: *IntBuffer) !v
         if (line_matched) continue;
 
         const ch = text[i];
+
+        if ((config.flags & F_ZIG_MULTILINE) != 0 and
+            isLineStart(text, i) and startsWith(text, i, "\\\\"))
+        {
+            const stop = scanZigMultiline(text, i);
+            try ranges.appendRange(i, stop, LITERAL_STRING);
+            i = stop;
+            continue;
+        }
 
         if ((config.flags & F_TRIPLE_QUOTES) != 0 and
             (startsWith(text, i, "\"\"\"") or startsWith(text, i, "'''")))

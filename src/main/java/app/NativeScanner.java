@@ -129,6 +129,8 @@ final class NativeScanner {
         if (language.backslashEscape) flags |= 1 << 9;
         if (language.doubledQuoteEscape) flags |= 1 << 10;
         if (language.rustLifetimes) flags |= 1 << 11;
+        if (language.zigMultilineStrings) flags |= 1 << 12;
+        if (language.nestedBlockComments) flags |= 1 << 13;
 
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(128);

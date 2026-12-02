@@ -10,8 +10,8 @@ import org.fxmisc.richtext.InlineCssTextArea;
  *
  * <p>Правила комментариев, строк, ключевых слов, типов и чисел берутся из
  * {@link Language}, поэтому один и тот же редактор корректно подсвечивает
- * Python, Java, JavaScript, C#, Rust, D, C/C++, Go, Groovy, Scala, Kotlin,
- * Lua, Basic, VBS, GDScript, Assembler и Pascal.</p>
+ * Python, Java, JavaScript, C#, Rust, Zig, D, C/C++, Go, Groovy, Scala,
+ * Kotlin, Lua, Basic, VBS, GDScript, Assembler и Pascal.</p>
  */
 final class SyntaxHighlighter {
     static final int LITERAL_STRING = 0;
@@ -112,8 +112,9 @@ final class SyntaxHighlighter {
             boolean block = false;
             for (String[] pair : language.blockComments) {
                 if (text.startsWith(pair[0], i)) {
-                    int end = text.indexOf(pair[1], i + pair[0].length());
-                    int stop = end < 0 ? n : end + pair[1].length();
+                    int stop = language.nestedBlockComments
+                            ? scanNestedBlock(text, i, pair[0], pair[1])
+                            : scanBlock(text, i, pair[0], pair[1]);
                     ranges.add(i, stop, LITERAL_COMMENT);
                     i = stop;
                     block = true;
@@ -146,6 +147,15 @@ final class SyntaxHighlighter {
             }
 
             char c = text.charAt(i);
+
+            // --- Zig: многострочные строки \\... (без экранирования) ---
+            if (language.zigMultilineStrings && isLineStart(text, i)
+                    && text.startsWith("\\\\", i)) {
+                int stop = scanZigMultiline(text, i);
+                ranges.add(i, stop, LITERAL_STRING);
+                i = stop;
+                continue;
+            }
 
             // --- тройные кавычки (Python, Kotlin, Scala, Groovy, C#, Java, GDScript) ---
             if (language.tripleQuotes
@@ -233,6 +243,47 @@ final class SyntaxHighlighter {
     private static int lineEnd(String text, int from) {
         int i = from;
         while (i < text.length() && text.charAt(i) != '\n') i++;
+        return i;
+    }
+
+    private static int scanBlock(String text, int start, String open, String close) {
+        int end = text.indexOf(close, start + open.length());
+        return end < 0 ? text.length() : end + close.length();
+    }
+
+    /** Блочный комментарий, в котором открывающая последовательность вложена. */
+    private static int scanNestedBlock(String text, int start, String open, String close) {
+        int n = text.length();
+        int depth = 1;
+        int i = start + open.length();
+        while (i < n) {
+            if (text.startsWith(open, i)) {
+                depth++;
+                i += open.length();
+            } else if (text.startsWith(close, i)) {
+                depth--;
+                i += close.length();
+                if (depth == 0) return i;
+            } else {
+                i++;
+            }
+        }
+        return n;
+    }
+
+    private static boolean isLineStart(String text, int index) {
+        return index == 0 || text.charAt(index - 1) == '\n';
+    }
+
+    /** Многострочная строка Zig: каждая строка начинается с {@code \\}. */
+    private static int scanZigMultiline(String text, int start) {
+        int i = start;
+        while (i < text.length()) {
+            i = lineEnd(text, i);
+            if (i >= text.length()) break;
+            i++; // '\n'
+            if (!text.startsWith("\\\\", i)) break;
+        }
         return i;
     }
 

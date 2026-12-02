@@ -11,9 +11,9 @@ import java.util.regex.Pattern;
  * Описание языка: расширения файлов, правила комментариев/строк,
  * ключевые слова, типы и шаблоны чисел.
  *
- * <p>Поддерживаются: Python, Java, JavaScript/TypeScript, C#, Rust, D, C/C++,
- * Go, Groovy, Scala, Kotlin, Lua, Basic, VBS, GDScript, Assembler и Pascal.
- * Язык определяется по расширению открытого файла.</p>
+ * <p>Поддерживаются: Python, Java, JavaScript/TypeScript, C#, Rust, Zig, D,
+ * C/C++, Go, Groovy, Scala, Kotlin, Lua, Basic, VBS, GDScript, Assembler и
+ * Pascal. Язык определяется по расширению открытого файла.</p>
  */
 final class Language {
 
@@ -25,6 +25,7 @@ final class Language {
     static final Language JAVASCRIPT;
     static final Language CSHARP;
     static final Language RUST;
+    static final Language ZIG;
     static final Language D;
     static final Language CPP;
     static final Language GO;
@@ -46,6 +47,13 @@ final class Language {
             "(?<![\\w$])(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+" +
             "|(?:\\d[\\d_]*(?:\\.[\\d_]*)?|\\.[\\d_]+)(?:[eE][+-]?\\d+)?)" +
             "(?:[fFdDlLuUjJ]{1,3}|usize|isize|[iu](?:8|16|32|64|128))?";
+
+    private static final String NUM_ZIG =
+            "(?<![\\w$])(?:0[xX][0-9a-fA-F_]+(?:\\.[0-9a-fA-F_]*)?[pP][+-]?[0-9_]+" +
+            "|0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+" +
+            "|(?:\\d[\\d_]*(?:\\.[\\d_]*)?|\\.[\\d_]+)(?:[eE][+-]?\\d+)?)" +
+            "(?:[fF](?:16|32|64|80|128)|[iu](?:8|16|32|64|128)|[iu]size)?" +
+            "(?![\\w$])";
 
     private static final String NUM_ASSEMBLER =
             "(?<![\\w])(?:0[xX][0-9A-Fa-f]+|\\$[0-9A-Fa-f]+|[0-9][0-9A-Fa-f]*[hH]" +
@@ -80,6 +88,8 @@ final class Language {
     final boolean remComments;
     final boolean caseInsensitive;
     final boolean capitalizedTypes;
+    final boolean zigMultilineStrings;
+    final boolean nestedBlockComments;
 
     private final Set<String> keywords;
     private final Set<String> types;
@@ -115,6 +125,8 @@ final class Language {
         this.remComments = b.remComments;
         this.caseInsensitive = b.caseInsensitive;
         this.capitalizedTypes = b.capitalizedTypes;
+        this.zigMultilineStrings = b.zigMultilineStrings;
+        this.nestedBlockComments = b.nestedBlockComments;
         this.keywords = b.keywords;
         this.types = b.types;
         this.numberRegex = b.numberRegex;
@@ -266,6 +278,31 @@ final class Language {
                 .capitalizedTypes()
                 .number(NUM_COMMON)
                 .annotation("#!?\\[[^\\]\\n]*\\]")
+                .build();
+
+        // ---- Zig ----
+        ZIG = new Builder("Zig")
+                .extensions(".zig", ".zon")
+                .lineComments("//")
+                .blockComment("/*", "*/")
+                .zigMultilineStrings()
+                .nestedBlockComments()
+                .keywords(
+                        "addrspace align allowzero and anyframe anytype asm async await break " +
+                        "callconv catch comptime const continue defer errdefer enum error " +
+                        "export extern false fn for if inline linksection noalias noinline " +
+                        "nosuspend null opaque or orelse packed pub resume return struct suspend " +
+                        "switch test threadlocal true try union undefined unreachable " +
+                        "usingnamespace var volatile while")
+                .types(
+                        "anyerror anyframe anyopaque anytype bool void noreturn type " +
+                        "comptime_int comptime_float " +
+                        "isize usize c_char c_short c_ushort c_int c_uint c_long c_ulong " +
+                        "c_longlong c_ulonglong c_longdouble f16 f32 f64 f80 f128 " +
+                        "i8 i16 i32 i64 i128 u8 u16 u32 u64 u128")
+                .capitalizedTypes()
+                .number(NUM_ZIG)
+                .annotation("@[A-Za-z_]\\w*")
                 .build();
 
         // ---- D ----
@@ -546,7 +583,7 @@ final class Language {
                 .number(NUM_PASCAL)
                 .build();
 
-        register(PLAIN, PYTHON, JAVA, JAVASCRIPT, CSHARP, RUST, D, CPP, GO,
+        register(PLAIN, PYTHON, JAVA, JAVASCRIPT, CSHARP, RUST, ZIG, D, CPP, GO,
                 GROOVY, SCALA, KOTLIN, LUA, BASIC, VBS, GDSCRIPT, ASSEMBLER, PASCAL);
     }
 
@@ -600,31 +637,43 @@ final class Language {
             + "public|type|size|align|p2align|balign|bits|org|db|dw|dd|dq|dt|equ|times)|"
             + "%define|%include|%macro|%endmacro|%assign)\\b");
 
+    private static final Pattern ZIG_MARKER = Pattern.compile(
+            "(?:(?:^|[^A-Za-z0-9_])(?:pub\\s+)?fn\\s+[A-Za-z_]\\w*\\s*\\(" +
+            "|(?:^|[^A-Za-z0-9_])@import\\s*\\(" +
+            "|\\b(?:comptime|errdefer|orelse|unreachable|usingnamespace)\\b)");
+
     /**
-     * Небольшое эвристическое определение ассемблера для безымянной вкладки.
-     * Это нужно, чтобы {@code mov rax, rax} начинал подсвечиваться сразу,
-     * без сохранения файла с расширением {@code .asm}.
+     * Небольшое эвристическое определение языка для безымянной вкладки.
+     * Например, {@code mov rax, rax} или {@code pub fn main() void} начинают
+     * подсвечиваться сразу, без сохранения файла с нужным расширением.
      */
     static Language detectByContent(String text) {
         if (text == null || text.isBlank()) return PLAIN;
         String[] lines = text.split("\\R", -1);
-        int confidence = 0;
+        int asmConfidence = 0;
+        int zigConfidence = 0;
         int examined = 0;
         for (String line : lines) {
             if (examined++ >= 200) break;
             if (line.isBlank()) continue;
 
             if (ASM_DIRECTIVE.matcher(line).find()) {
-                confidence += 2;
+                asmConfidence += 2;
                 continue;
             }
             if (ASM_INSTRUCTION.matcher(line).find()
                     && ASM_REGISTER.matcher(line).find()) {
-                confidence += 2;
-                if (confidence >= 2) return ASSEMBLER;
+                asmConfidence += 2;
+                if (asmConfidence >= 2) return ASSEMBLER;
+            }
+
+            if (ZIG_MARKER.matcher(line).find()) {
+                zigConfidence += 2;
+                if (zigConfidence >= 2) return ZIG;
             }
         }
-        return confidence >= 2 ? ASSEMBLER : PLAIN;
+        if (asmConfidence >= 2) return ASSEMBLER;
+        return zigConfidence >= 2 ? ZIG : PLAIN;
     }
 
     // ===================== СКОМПИЛИРОВАННЫЕ ШАБЛОНЫ =====================
@@ -730,6 +779,8 @@ final class Language {
         boolean remComments;
         boolean caseInsensitive;
         boolean capitalizedTypes;
+        boolean zigMultilineStrings;
+        boolean nestedBlockComments;
         String numberRegex = NUM_COMMON;
         String preprocessorRegex;
         String annotationRegex;
@@ -832,6 +883,16 @@ final class Language {
 
         Builder capitalizedTypes() {
             capitalizedTypes = true;
+            return this;
+        }
+
+        Builder zigMultilineStrings() {
+            zigMultilineStrings = true;
+            return this;
+        }
+
+        Builder nestedBlockComments() {
+            nestedBlockComments = true;
             return this;
         }
 
