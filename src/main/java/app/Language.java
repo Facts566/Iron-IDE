@@ -93,6 +93,8 @@ final class Language {
 
     private final Set<String> keywords;
     private final Set<String> types;
+    /** Дополнительные имена для автодополнения, которых нет в ключевых словах. */
+    private Set<String> completionExtras = Set.of();
     final String numberRegex;
     final String preprocessorRegex;
     final String annotationRegex;
@@ -105,6 +107,7 @@ final class Language {
     private Pattern numbersPattern;
     private Pattern labelPattern;
     private Pattern directivePattern;
+    private Set<String> completionWords;
 
     private Language(Builder b) {
         this.displayName = b.displayName;
@@ -585,10 +588,62 @@ final class Language {
 
         register(PLAIN, PYTHON, JAVA, JAVASCRIPT, CSHARP, RUST, ZIG, D, CPP, GO,
                 GROOVY, SCALA, KOTLIN, LUA, BASIC, VBS, GDSCRIPT, ASSEMBLER, PASCAL);
+
+        // Частые функции, методы и макросы, которых нет среди типов языка.
+        // Они нужны только для автодополнения и не меняют подсветку.
+        addCompletionWords(PLAIN,
+                "println printf readLine read write close open main arg args value values");
+        addCompletionWords(PYTHON,
+                "println printf main argv kwargs args");
+        addCompletionWords(JAVA,
+                "println printf main args toString equals hashCode get set add remove size " +
+                "stream collect forEach map filter");
+        addCompletionWords(JAVASCRIPT,
+                "log warn error querySelector getElementById addEventListener " +
+                "removeEventListener createElement appendChild");
+        addCompletionWords(CSHARP,
+                "WriteLine Write ReadLine Read ToString Equals GetHashCode Add Remove Count");
+        addCompletionWords(RUST,
+                "println print format vec panic assert assert_eq dbg todo unimplemented " +
+                "write writeln");
+        addCompletionWords(ZIG,
+                "@import @intCast @floatCast @ptrCast @alignCast @as @sizeOf @TypeOf " +
+                "@compileError @panic @memcpy @memset @min @max std debug print allocator");
+        addCompletionWords(D,
+                "writeln writefln write readln toString length dup idup");
+        addCompletionWords(CPP,
+                "printf scanf malloc calloc realloc free memcpy memset strlen strcmp " +
+                "cout cin endl vector string");
+        addCompletionWords(GO,
+                "fmt Println Printf Sprintf Errorf len append make new cap copy delete");
+        addCompletionWords(GROOVY,
+                "println print sprintf each collect findAll");
+        addCompletionWords(SCALA,
+                "println print readLine");
+        addCompletionWords(KOTLIN,
+                "println print readLine require check error lazy");
+        addCompletionWords(LUA,
+                "print io os math table string pairs ipairs require");
+        addCompletionWords(BASIC,
+                "print input open close read write");
+        addCompletionWords(VBS,
+                "MsgBox WScript CreateObject Len Trim CStr CInt IsEmpty Nothing");
+        addCompletionWords(GDSCRIPT,
+                "print printerr push_error get_node connect emit_signal instantiate " +
+                "queue_free _ready _process");
+        addCompletionWords(PASCAL,
+                "writeln write readln read Length SetLength Inc Dec Ord Chr StrToInt " +
+                "IntToStr Format");
     }
 
     private static void register(Language... languages) {
         for (Language language : languages) ALL.add(language);
+    }
+
+    private static void addCompletionWords(Language language, String text) {
+        Set<String> words = new LinkedHashSet<>(language.completionExtras);
+        words.addAll(Language.words(text));
+        language.completionExtras = Set.copyOf(words);
     }
 
     // ===================== ОПРЕДЕЛЕНИЕ ЯЗЫКА =====================
@@ -746,6 +801,21 @@ final class Language {
     boolean isKeyword(String word) {
         if (word == null) return false;
         return keywords.contains(caseInsensitive ? word.toLowerCase(Locale.ROOT) : word);
+    }
+
+    /**
+     * Слова языка для автодополнения: ключевые слова, типы и встроенные
+     * функции. Для каждого языка набор строится из уже существующих правил
+     * подсветки, поэтому подсказки доступны везде, где доступна подсветка.
+     */
+    Set<String> completionWords() {
+        if (completionWords == null) {
+            Set<String> words = new LinkedHashSet<>(keywords);
+            words.addAll(types);
+            words.addAll(completionExtras);
+            completionWords = Set.copyOf(words);
+        }
+        return completionWords;
     }
 
     // ===================== BUILDER =====================

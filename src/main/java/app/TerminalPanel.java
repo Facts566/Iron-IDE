@@ -16,7 +16,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -57,11 +56,11 @@ final class TerminalPanel extends VBox {
 
         Label titleLabel = title;
         titleLabel.getStyleClass().add("terminal-title");
-        titleLabel.setTooltip(new Tooltip("Встроенный терминал"));
+        titleLabel.setTooltip(Styles.tooltip("Встроенный терминал"));
 
-        Button clearButton = toolButton("Очистить", this::clear);
-        Button stopButton = toolButton("Стоп", this::stopProcess);
-        Button closeButton = toolButton("×", onClose);
+        Button clearButton = toolButton("Очистить", "Очистить вывод терминала", this::clear);
+        Button stopButton = toolButton("Стоп", "Остановить запущенный процесс", this::stopProcess);
+        Button closeButton = toolButton("×", "Скрыть терминал", onClose);
         closeButton.getStyleClass().add("terminal-close");
 
         Region spacer = new Region();
@@ -112,9 +111,10 @@ final class TerminalPanel extends VBox {
         }
     }
 
-    private Button toolButton(String text, Runnable action) {
+    private Button toolButton(String text, String hint, Runnable action) {
         Button button = new Button(text);
         button.getStyleClass().add("terminal-btn");
+        button.setTooltip(Styles.tooltip(hint));
         button.setOnAction(event -> action.run());
         return button;
     }
@@ -310,7 +310,7 @@ final class TerminalPanel extends VBox {
         Path directory = currentDirectory();
         Path name = directory.getFileName();
         prompt.setText((name == null ? directory.toString() : name.toString()) + " $");
-        prompt.setTooltip(new Tooltip(displayPath(directory)));
+        prompt.setTooltip(Styles.tooltip(displayPath(directory)));
     }
 
     private String displayPath(Path path) {

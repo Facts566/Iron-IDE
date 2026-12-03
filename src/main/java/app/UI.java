@@ -24,6 +24,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.IndexRange;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -105,7 +106,7 @@ public class UI implements ProjectPanel.Host {
         root.setMinSize(0, 0);
 
         // сначала редактор, затем панели (они ссылаются на codeField)
-        EditorView editor = EditorView.create(this::onEditorTextChanged);
+        EditorView editor = EditorView.create(this::onEditorTextChanged, this::currentLanguage);
         editorView = editor;
         codeField = editor.area;
         editor.view.setMinHeight(0);
@@ -195,6 +196,7 @@ public class UI implements ProjectPanel.Host {
             editorView.setShowLineNumbers(settings.showLineNumbers);
             editorView.minimap.setVisible(settings.showMinimap);
             editorView.minimap.setManaged(settings.showMinimap);
+            editorView.setFrameColors(settings.solidFrameColor, settings.dashedFrameColor);
             editorView.refreshDecorations();
         }
     }
@@ -245,6 +247,8 @@ public class UI implements ProjectPanel.Host {
         editMenuButton = new Button("Edit");
         fileMenuButton.getStyleClass().add("top-menu-btn");
         editMenuButton.getStyleClass().add("top-menu-btn");
+        fileMenuButton.setTooltip(Styles.tooltip("Открыть, сохранить файл или папку проекта"));
+        editMenuButton.setTooltip(Styles.tooltip("Отмена, поиск и другие действия с текстом"));
 
         fileMenu = buildFileMenu();
         editMenu = buildEditMenu();
@@ -253,6 +257,7 @@ public class UI implements ProjectPanel.Host {
 
         Label languageLabel = new Label("Language");
         languageLabel.getStyleClass().add("language-label");
+        languageLabel.setTooltip(Styles.tooltip("Язык подсветки текущей вкладки"));
         languageBox = createLanguageBox();
 
         Region menuSpacer = new Region();
@@ -288,6 +293,8 @@ public class UI implements ProjectPanel.Host {
         box.setMaxWidth(150);
         box.setVisibleRowCount(12);
         box.setFocusTraversable(false);
+        box.setTooltip(Styles.tooltip(
+                "Язык подсветки текущей вкладки. Можно выбрать вручную."));
 
         box.setCellFactory(list -> new ListCell<>() {
             @Override
@@ -429,6 +436,7 @@ public class UI implements ProjectPanel.Host {
         fileMenuButton.getStyleClass().remove("open");
         editMenuButton.getStyleClass().remove("open");
         if (projectPanel != null) projectPanel.hideContextMenu();
+        if (editorView != null) editorView.hideCompletion();
     }
 
     // ================= ЛЕВАЯ ПАНЕЛЬ: ШИРИНА И СВОРАЧИВАНИЕ =================
@@ -618,10 +626,12 @@ public class UI implements ProjectPanel.Host {
         tabButton.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(tabButton, Priority.ALWAYS);
         tabButton.setOnAction(event -> activateTab(tab));
+        tabButton.setTooltip(Styles.tooltip(tabTooltip(tab)));
         tab.button = tabButton;
 
         Button closeButton = new Button("×");
         closeButton.getStyleClass().add("tab-close");
+        closeButton.setTooltip(Styles.tooltip("Закрыть вкладку"));
         closeButton.setOnAction(event -> closeTab(tab));
 
         HBox node = new HBox(tabButton, closeButton);
@@ -629,6 +639,11 @@ public class UI implements ProjectPanel.Host {
         node.setAlignment(Pos.CENTER_LEFT);
         if (tab == activeTab) node.getStyleClass().add("active");
         return node;
+    }
+
+    /** Подсказка вкладки: полный путь файла или пометка «без имени». */
+    private String tabTooltip(Tab tab) {
+        return tab.path == null ? "Новая вкладка без имени" : tab.path.toString();
     }
 
     /** Название вкладки с маркером «•», если есть несохранённые правки. */
@@ -895,6 +910,12 @@ public class UI implements ProjectPanel.Host {
             }
             if (activeTab.button != null) {
                 activeTab.button.setText(tabTitle(activeTab));
+                Tooltip tabHint = activeTab.button.getTooltip();
+                if (tabHint == null) {
+                    activeTab.button.setTooltip(Styles.tooltip(tabTooltip(activeTab)));
+                } else {
+                    tabHint.setText(tabTooltip(activeTab));
+                }
             }
         }
 

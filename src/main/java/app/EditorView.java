@@ -1,6 +1,7 @@
 package app;
 
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import javafx.scene.Node;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
@@ -19,6 +20,7 @@ final class EditorView {
     final Minimap minimap;
     private final BlockOverlay blockOverlay;
     private final IntFunction<Node> lineNumberFactory;
+    private final CompletionPopup completion;
     private Language language = Language.PLAIN;
     /** Дополнительные курсоры (Alt+Click, Ctrl+Alt+Up/Down). */
     final MultiCursor multiCursor;
@@ -27,7 +29,8 @@ final class EditorView {
 
     private EditorView(InlineCssTextArea area, VirtualizedScrollPane<InlineCssTextArea> scroll,
                        Minimap minimap, MultiCursor multiCursor, BorderPane view,
-                       BlockOverlay blockOverlay, IntFunction<Node> lineNumberFactory) {
+                       BlockOverlay blockOverlay, IntFunction<Node> lineNumberFactory,
+                       CompletionPopup completion) {
         this.area = area;
         this.scroll = scroll;
         this.minimap = minimap;
@@ -35,6 +38,7 @@ final class EditorView {
         this.view = view;
         this.blockOverlay = blockOverlay;
         this.lineNumberFactory = lineNumberFactory;
+        this.completion = completion;
     }
 
     /** Показывает или скрывает колонку с номерами строк. */
@@ -49,25 +53,37 @@ final class EditorView {
         minimap.refresh();
     }
 
+    /** Меняет цвета сплошной и пунктирной рамок блоков. */
+    void setFrameColors(String solidColor, String dashedColor) {
+        blockOverlay.setFrameColors(solidColor, dashedColor);
+    }
+
     /** Текущий язык открытого файла. */
     Language language() {
         return language;
     }
 
-    /** Смена языка: обновляет рамки блоков и мини-карту. */
+    /** Смена языка: обновляет рамки блоков, мини-карту и подсказки. */
     void setLanguage(Language language) {
         Language next = language == null ? Language.PLAIN : language;
         this.language = next;
+        if (completion != null) completion.hide();
         blockOverlay.setLanguage(next);
         minimap.setLanguage(next);
+    }
+
+    /** Скрывает всплывающий список автодополнения. */
+    void hideCompletion() {
+        if (completion != null) completion.hide();
     }
 
     /**
      * Создаёт редактор.
      *
      * @param onTextChanged вызывается после любого изменения текста
+     * @param languageSupplier возвращает язык активной вкладки для подсказок
      */
-    static EditorView create(Runnable onTextChanged) {
+    static EditorView create(Runnable onTextChanged, Supplier<Language> languageSupplier) {
         InlineCssTextArea codeField = new InlineCssTextArea();
         codeField.setStyle(
                 "-fx-background-color: " + Styles.BACKGROUND + ";" +
@@ -91,6 +107,8 @@ final class EditorView {
         // увидеть ввод, когда активны дополнительные курсоры.
         MultiCursor multiCursor = MultiCursor.install(codeField);
         BracketEditing.install(codeField);
+        CompletionPopup completion = CompletionPopup.install(
+                codeField, languageSupplier, () -> multiCursor.extraCaretCount() == 0);
 
         IntFunction<Node> numberFactory = LineNumberFactory.get(codeField);
         IntFunction<Node> styledNumberFactory = line -> {
@@ -129,6 +147,6 @@ final class EditorView {
         view.setRight(minimap);
 
         return new EditorView(codeField, scroll, minimap, multiCursor, view, blockOverlay,
-                styledNumberFactory);
+                styledNumberFactory, completion);
     }
 }

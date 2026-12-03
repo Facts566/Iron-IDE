@@ -13,16 +13,15 @@ import org.fxmisc.richtext.InlineCssTextArea;
 
 /**
  * Прозрачный слой поверх редактора, на котором рисуются рамки блоков:
- * сплошные серые — вокруг функций, пунктирные серые — вокруг ООП-конструкций
- * ({@code class}, {@code enum}, {@code struct} и т.п.).
+ * сплошные — вокруг функций, пунктирные — вокруг ООП-конструкций
+ * ({@code class}, {@code enum}, {@code struct} и т.п.). Цвета обеих линий
+ * настраиваются в диалоге настроек.
  *
  * <p>Слой не перехватывает мышь и не вмешивается в разметку текста, поэтому
  * код не может «исчезнуть» из-за рамок.</p>
  */
 final class BlockOverlay extends Canvas {
 
-    private static final Color FUNCTION_STROKE = Color.web("#8a8a8a");
-    private static final Color OOP_STROKE = Color.web("#8a8a8a");
     private static final double PAD = 5.0;
     private static final double LINE_WIDTH = 1.5;
 
@@ -31,6 +30,8 @@ final class BlockOverlay extends Canvas {
 
     private List<BlockFrames.Block> blocks = List.of();
     private Language language = Language.PLAIN;
+    private Color solidStroke = Color.web(Settings.DEFAULT_SOLID_FRAME_COLOR);
+    private Color dashedStroke = Color.web(Settings.DEFAULT_DASHED_FRAME_COLOR);
     private boolean redrawScheduled;
 
     BlockOverlay(InlineCssTextArea area, VirtualizedScrollPane<InlineCssTextArea> scroll) {
@@ -66,6 +67,21 @@ final class BlockOverlay extends Canvas {
     void setLanguage(Language language) {
         this.language = language == null ? Language.PLAIN : language;
         refresh();
+    }
+
+    /** Цвета сплошной (функции) и пунктирной (ООП) рамок. */
+    void setFrameColors(String solidColor, String dashedColor) {
+        solidStroke = parseColor(solidColor, Settings.DEFAULT_SOLID_FRAME_COLOR);
+        dashedStroke = parseColor(dashedColor, Settings.DEFAULT_DASHED_FRAME_COLOR);
+        scheduleRedraw();
+    }
+
+    private static Color parseColor(String value, String fallback) {
+        try {
+            return Color.web(Settings.normalizeColor(value, fallback));
+        } catch (RuntimeException ignored) {
+            return Color.web(fallback);
+        }
     }
 
     private void scheduleRedraw() {
@@ -147,10 +163,10 @@ final class BlockOverlay extends Canvas {
 
             g.setLineWidth(LINE_WIDTH);
             if (block.oop) {
-                g.setStroke(OOP_STROKE);
+                g.setStroke(dashedStroke);
                 g.setLineDashes(7, 5);
             } else {
-                g.setStroke(FUNCTION_STROKE);
+                g.setStroke(solidStroke);
                 g.setLineDashes(null);
             }
             g.strokeRect(left, top, right - left, bottom - top);

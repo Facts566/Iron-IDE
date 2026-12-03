@@ -114,6 +114,7 @@ final class ProjectPanel {
 
         Button openFolderButton = new Button("Open…");
         openFolderButton.getStyleClass().add("find-btn");
+        openFolderButton.setTooltip(Styles.tooltip("Открыть папку проекта (Ctrl+K)"));
         openFolderButton.setOnAction(event -> openProjectFolder());
 
         HBox header = new HBox(6, projectHeaderLabel, openFolderButton);
@@ -156,11 +157,11 @@ final class ProjectPanel {
         projectScroll.setManaged(false);
 
         Button settingsButton = createButton("Settings", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT);
-        settingsButton.setTooltip(new javafx.scene.control.Tooltip("Настройки (Ctrl+,)"));
+        settingsButton.setTooltip(Styles.tooltip("Настройки (Ctrl+,)"));
         settingsButton.setOnAction(event -> host.openSettings());
 
         Button terminalButton = createButton("Terminal", TOOL_BUTTON_WIDTH, TOOL_BUTTON_HEIGHT);
-        terminalButton.setTooltip(new javafx.scene.control.Tooltip("Терминал (Ctrl+`)"));
+        terminalButton.setTooltip(Styles.tooltip("Терминал (Ctrl+`)"));
         terminalButton.setOnAction(event -> host.toggleTerminal());
 
         HBox toolsPanel = new HBox(-3, settingsButton, terminalButton);

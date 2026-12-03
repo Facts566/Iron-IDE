@@ -2,6 +2,7 @@ package app;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import javafx.scene.control.Tooltip;
 
 /**
  * Цвета и CSS-стили приложения.
@@ -313,6 +314,39 @@ final class Styles {
             "}" +
             ".terminal-input:focused { -fx-border-color: #569cd6; }";
 
+    /** CSS для всплывающего списка автодополнения. */
+    static final String COMPLETION_CSS =
+            ".completion-list {" +
+            "    -fx-background-color: #252526;" +
+            "    -fx-control-inner-background: #252526;" +
+            "    -fx-background-insets: 0;" +
+            "    -fx-border-color: #454545;" +
+            "    -fx-border-width: 1;" +
+            "    -fx-padding: 2;" +
+            "}" +
+            ".completion-list:focused { -fx-background-insets: 0; }" +
+            ".completion-list .list-cell {" +
+            "    -fx-background-color: transparent;" +
+            "    -fx-text-fill: #d4d4d4;" +
+            "    -fx-padding: 3 10 3 10;" +
+            "    -fx-font-family: 'monospace';" +
+            "    -fx-font-size: 13px;" +
+            "}" +
+            ".completion-list .list-cell:filled:hover {" +
+            "    -fx-background-color: #2a2d2e;" +
+            "}" +
+            ".completion-list .list-cell:filled:selected," +
+            ".completion-list .list-cell:filled:selected:hover {" +
+            "    -fx-background-color: #094771;" +
+            "    -fx-text-fill: #ffffff;" +
+            "}" +
+            ".completion-list .scroll-bar:vertical {" +
+            "    -fx-background-color: #252526;" +
+            "}" +
+            ".completion-list .scroll-bar:vertical .thumb {" +
+            "    -fx-background-color: #4a4a4a;" +
+            "}";
+
     /** CSS, применяемый к сцене системных диалогов. */
     static final String DIALOG_CSS =
             ".dialog-pane { -fx-background-color: #2b2b2b; }" +
@@ -349,10 +383,33 @@ final class Styles {
             ".dialog-pane .spinner .decrement-arrow-button { -fx-background-color: #4a4a4a; }" +
             ".dialog-pane .spinner .increment-arrow," +
             ".dialog-pane .spinner .decrement-arrow { -fx-background-color: #cccccc; }" +
+            ".dialog-pane .color-picker {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-background-radius: 0;" +
+            "}" +
+            ".dialog-pane .color-picker .color-picker-label {" +
+            "    -fx-background-color: #3b3b3b;" +
+            "    -fx-text-fill: #ffffff;" +
+            "}" +
+            ".dialog-pane .color-picker .color-square {" +
+            "    -fx-border-color: #555555;" +
+            "}" +
             ".settings-hint {" +
             "    -fx-text-fill: #888888;" +
             "    -fx-font-size: 11px;" +
             "}";
+
+    /** Тёмная всплывающая подсказка в стиле приложения. */
+    static Tooltip tooltip(String text) {
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setStyle(
+                "-fx-background-color: #252526;"
+                        + "-fx-text-fill: #d4d4d4;"
+                        + "-fx-border-color: #555555;"
+                        + "-fx-border-width: 1;"
+                        + "-fx-font-size: 12px;");
+        return tooltip;
+    }
 
     /** Превращает CSS в data-URL, который можно добавить в stylesheets сцены. */
     static String cssUrl(String css) {

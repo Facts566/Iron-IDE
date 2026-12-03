@@ -21,7 +21,8 @@ Forget endless indentation and collapsing blocks. Iron IDE automatically highlig
 -   **Dashed frame** — around classes, interfaces, and OOP entities.
 -   **Solid frame** — around functions, methods, and procedural blocks.
 
-This changes how you perceive code: you see the architecture, not just text.
+Both line colors can be changed in **Settings**. This changes how you perceive
+code: you see the architecture, not just text.
 
 ### 2. Everything Out of the Box (No Extensions)
 We abandoned the extension system for stability and speed. Language support is built directly into the core:
@@ -31,7 +32,10 @@ We abandoned the extension system for stability and speed. Language support is b
 
 No version conflicts. No telemetry from third-party plugins. It just works.
 
-### 3. Ultra-Lightweight
+### 3. Smart Autocomplete
+Type a prefix and get suggestions from the current language plus symbols already used in the file. `Enter`/`Tab` inserts the selected word, `Ctrl+Space` opens the list manually. Works for every built-in language.
+
+### 4. Ultra-Lightweight
 Thanks to JavaFX + JLink and the absence of Electron, Iron IDE weighs only **~36 MB**. That's less than a single phone photo, yet more powerful than most modern editors.
 
 ## 📦 Installation

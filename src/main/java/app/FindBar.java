@@ -29,6 +29,8 @@ final class FindBar {
         findField.setPromptText("Поиск…");
         findField.getStyleClass().add("find-field");
         findField.setPrefWidth(260);
+        findField.setTooltip(Styles.tooltip(
+                "Текст для поиска. Enter — далее, Shift+Enter — назад, Esc — закрыть"));
         findField.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 if (event.isShiftDown()) findPrevious();
@@ -43,9 +45,9 @@ final class FindBar {
         bar = new HBox(8,
                 new Label("Найти:"),
                 findField,
-                createSmallButton("↑", this::findPrevious),
-                createSmallButton("↓", this::findNext),
-                createSmallButton("✕", this::hide)
+                createSmallButton("↑", "Предыдущее совпадение", this::findPrevious),
+                createSmallButton("↓", "Следующее совпадение", this::findNext),
+                createSmallButton("✕", "Закрыть поиск", this::hide)
         );
         bar.getStyleClass().add("find-bar");
         bar.setAlignment(Pos.CENTER_LEFT);
@@ -76,9 +78,10 @@ final class FindBar {
         codeField.requestFocus();
     }
 
-    private static Button createSmallButton(String text, Runnable action) {
+    private static Button createSmallButton(String text, String hint, Runnable action) {
         Button button = new Button(text);
         button.getStyleClass().add("find-btn");
+        button.setTooltip(Styles.tooltip(hint));
         button.setOnAction(event -> action.run());
         return button;
     }

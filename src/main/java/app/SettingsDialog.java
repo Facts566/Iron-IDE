@@ -8,6 +8,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
@@ -15,6 +16,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
@@ -41,28 +43,48 @@ final class SettingsDialog {
                 Settings.MIN_FONT_SIZE, Settings.MAX_FONT_SIZE, draft.fontSize);
         fontSize.setEditable(true);
         fontSize.setPrefWidth(90);
+        fontSize.setTooltip(Styles.tooltip("Размер шрифта редактора в пикселях"));
 
         Spinner<Integer> tabSize = new Spinner<>(
                 Settings.MIN_TAB_SIZE, Settings.MAX_TAB_SIZE, draft.tabSize);
         tabSize.setEditable(true);
         tabSize.setPrefWidth(90);
+        tabSize.setTooltip(Styles.tooltip("Сколько пробелов вставляет клавиша Tab"));
 
         CheckBox wordWrap = new CheckBox("Переносить длинные строки");
         wordWrap.setSelected(draft.wordWrap);
+        wordWrap.setTooltip(Styles.tooltip("Переносить строки по ширине окна вместо прокрутки"));
 
         CheckBox showMinimap = new CheckBox("Показывать мини-карту");
         showMinimap.setSelected(draft.showMinimap);
+        showMinimap.setTooltip(Styles.tooltip("Уменьшенная карта файла справа от редактора"));
 
         CheckBox showLineNumbers = new CheckBox("Показывать номера строк");
         showLineNumbers.setSelected(draft.showLineNumbers);
+        showLineNumbers.setTooltip(Styles.tooltip("Колонка с номерами строк слева"));
 
         TextField fontField = new TextField(fontLabel(draft));
         fontField.setEditable(false);
         fontField.setPrefWidth(230);
+        fontField.setTooltip(Styles.tooltip("Текущий шрифт редактора"));
         Button chooseFont = new Button("Выбрать…");
+        chooseFont.setTooltip(Styles.tooltip("Загрузить шрифт из файла .ttf, .otf, .ttc или .otc"));
         Button resetFont = new Button("Сбросить");
+        resetFont.setTooltip(Styles.tooltip("Вернуть системный шрифт по умолчанию"));
         HBox fontRow = new HBox(6, fontField, chooseFont, resetFont);
         HBox.setHgrow(fontField, Priority.ALWAYS);
+
+        ColorPicker solidColor = new ColorPicker(colorOf(
+                draft.solidFrameColor, Settings.DEFAULT_SOLID_FRAME_COLOR));
+        solidColor.setPrefWidth(150);
+        solidColor.setTooltip(Styles.tooltip(
+                "Сплошная рамка: функции, методы и процедурные блоки"));
+
+        ColorPicker dashedColor = new ColorPicker(colorOf(
+                draft.dashedFrameColor, Settings.DEFAULT_DASHED_FRAME_COLOR));
+        dashedColor.setPrefWidth(150);
+        dashedColor.setTooltip(Styles.tooltip(
+                "Пунктирная рамка: классы, структуры, enum и другие ООП-блоки"));
 
         chooseFont.setOnAction(event -> {
             FileChooser chooser = new FileChooser();
@@ -115,6 +137,10 @@ final class SettingsDialog {
         grid.add(fontSize, 1, row++);
         grid.add(new Label("Ширина отступа (пробелов)"), 0, row);
         grid.add(tabSize, 1, row++);
+        grid.add(new Label("Цвет сплошной линии"), 0, row);
+        grid.add(solidColor, 1, row++);
+        grid.add(new Label("Цвет пунктирной линии"), 0, row);
+        grid.add(dashedColor, 1, row++);
         grid.add(wordWrap, 0, row++, 2, 1);
         grid.add(showMinimap, 0, row++, 2, 1);
         grid.add(showLineNumbers, 0, row++, 2, 1);
@@ -137,7 +163,13 @@ final class SettingsDialog {
         updated.wordWrap = wordWrap.isSelected();
         updated.showMinimap = showMinimap.isSelected();
         updated.showLineNumbers = showLineNumbers.isSelected();
+        updated.solidFrameColor = Settings.colorToHex(solidColor.getValue());
+        updated.dashedFrameColor = Settings.colorToHex(dashedColor.getValue());
         return Optional.of(updated);
+    }
+
+    private static Color colorOf(String value, String fallback) {
+        return Color.web(Settings.normalizeColor(value, fallback));
     }
 
     private static String fontLabel(Settings settings) {
