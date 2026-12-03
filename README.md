@@ -9,7 +9,7 @@ Iron IDE is a next-generation lightweight development environment. No Electron. 
 
 | Feature | VS Code / JetBrains | Iron IDE |
 | :--- | :--- | :--- |
-| **Size** | 300 MB – 2 GB+ | **~36 MB** |
+| **Size** | 300 MB – 2 GB+ | **~33 MB** |
 | **Languages** | Requires plugins | **20 languages out of the box** |
 | **Architecture** | "Lego" made of extensions | **Monolithic core** |
 | **Code Structure** | Flat text | **Visual block frames** |
