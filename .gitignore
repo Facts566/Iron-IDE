@@ -5,3 +5,4 @@ build/
 *.jar
 *.log
 .gradle/
+*.AppImage
